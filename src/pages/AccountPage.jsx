@@ -75,7 +75,7 @@ function Auth({onLogin}) {
       if(!saved || accountEmail(saved.email)!==accountEmail(field(data,'email'))){
         setError('Այս էլ․ հասցեով տվյալ դիտարկիչում պահպանված պրոֆիլ չկա։');return;
       }
-      onLogin(saved);return;
+      try{onLogin(saved);}catch{setError('Չհաջողվեց բացել տեղական պրոֆիլը։ Ստուգեք դիտարկիչի կարգավորումները։');}return;
     }
     const profile=readProfile(data,type);
     if(!profile.firstName || !profile.lastName || !profile.phone || (type==='corporate'&&(!profile.organization||!profile.legalAddress))){
@@ -133,7 +133,7 @@ function Addresses({profile,onSave}) {
     const address={id:editing?.id||newId(),label:field(data,'label'),city:field(data,'city'),address:field(data,'address'),notes:field(data,'notes')};
     if(!address.label||!address.city||!address.address){setError('Լրացրեք բոլոր պարտադիր դաշտերը։');return;}
     const next=addresses.some(a=>a.id===address.id)?addresses.map(a=>a.id===address.id?address:a):[...addresses,address];
-    onSave({...profile,addresses:next,defaultAddressId:profile.defaultAddressId||address.id});setEditing(null);setError('');
+    if(onSave({...profile,addresses:next,defaultAddressId:profile.defaultAddressId||address.id})){setEditing(null);setError('');}
   };
   return <Panel title="Առաքման հասցեներ" description="Պահպանեք տունը, գրասենյակը կամ այլ հաճախ օգտագործվող հասցեներ։" action={<button className="ac19-secondary" onClick={()=>{setEditing({});setError('');}}><Icon name="plus" size={16}/> Ավելացնել</button>}>
     {editing&&<form className="ac19-form ac19-address-form" onSubmit={save} key={editing.id||'new'}>
@@ -148,10 +148,12 @@ function Addresses({profile,onSave}) {
   </Panel>;
 }
 function Profile({profile,onSave}) {
+  const [error,setError]=useState('');
   return <Panel title="Հաշվի տվյալներ" description="Թարմացրեք կոնտակտային և կազմակերպության տվյալները։">
-    <form className="ac19-form" onSubmit={e=>{e.preventDefault();const next=readProfile(new FormData(e.currentTarget),profile.type,profile);if(!next.firstName||!next.lastName||!next.phone||(profile.type==='corporate'&&(!next.organization||!next.legalAddress)))return;onSave(next);}}>
+    <form className="ac19-form" onSubmit={e=>{e.preventDefault();const next=readProfile(new FormData(e.currentTarget),profile.type,profile);if(!next.firstName||!next.lastName||!next.phone||(profile.type==='corporate'&&(!next.organization||!next.legalAddress))){setError('Լրացրեք բոլոր պարտադիր դաշտերը։');return;}setError('');onSave(next);}}>
       <ProfileFields profile={profile} corporate={profile.type==='corporate'} edit/>
       <p className="ac19-lead">Էլ․ հասցեի փոփոխությունը և հաշվի անվտանգության կարգավորումները հասանելի կլինեն իրական նույնականացման համակարգը միացնելուց հետո։</p>
+      {error&&<p className="ac19-error" role="alert">{error}</p>}
       <button className="ac19-primary">Պահպանել փոփոխությունները <Icon name="check" size={16}/></button>
     </form>
   </Panel>;
@@ -175,14 +177,16 @@ function Orders({orders}) {
   </Panel>;
 }
 function Water({subscriptions,onRefresh}) {
+  const [error,setError]=useState('');
   return <Panel className="ac19-water-panel" title="Պարբերական ջուր" description="Ապարան 18,9 լ · Ձեր առաքման գրաֆիկը" action={<Link className="ac19-secondary" to="/water-subscription"><Icon name="calendar" size={16}/> {subscriptions.length?'Բացել օրացույցը':'Ստեղծել գրաֆիկ'}</Link>}>
     {!subscriptions.length?<Empty icon="droplet" title="Դեռ գրաֆիկ չունեք" text="Նշեք ամսվա հարմար օրերը և ջրի անհրաժեշտ քանակը։" to="/water-subscription" label="Պլանավորել առաքումը"/>:subscriptions.map(s=>{
       const dates=buildUpcomingDeliveries(s.schedule);
       return <article className="ac19-water-card" key={s.id}><div className="ac19-order-row"><span className="ac19-icon"><Icon name="droplet" size={24}/></span><div><strong>Ապարան ջուր 18,9 լ</strong><small>{s.quantity} տարա · {recurringPaymentLabel(s.customerType,s.paymentMethod)}</small></div><span className={'ac19-chip '+(s.status==='paused'?'ac19-chip-warm':'')}>{s.status==='paused'?'Դադարեցված':'Պահպանված գրաֆիկ'}</span></div>
         <div className="ac19-water-meta"><div><small>Հաջորդ պլանավորված օրը</small><strong>{s.status==='paused'?'—':formatSubscriptionDate(dates[0])||'—'}</strong></div><div><small>Առաքման հասցե</small><strong>{s.address}</strong></div></div>
-        <div className="ac19-actions"><Link className="ac19-primary" to={'/water-subscription?edit='+encodeURIComponent(s.id)}>Խմբագրել գրաֆիկը</Link><button className="ac19-secondary" onClick={()=>{if(s.status!=='paused'&&!window.confirm('Դադարեցնե՞լ պարբերական գրաֆիկը։'))return;saveWaterSubscription({...s,status:s.status==='paused'?'active':'paused',updatedAt:new Date().toISOString()});onRefresh();}}>{s.status==='paused'?'Վերսկսել':'Դադարեցնել'}</button></div>
+        <div className="ac19-actions"><Link className="ac19-primary" to={'/water-subscription?edit='+encodeURIComponent(s.id)}>Խմբագրել գրաֆիկը</Link><button className="ac19-secondary" onClick={()=>{if(s.status!=='paused'&&!window.confirm('Դադարեցնե՞լ պարբերական գրաֆիկը։'))return;try{saveWaterSubscription({...s,status:s.status==='paused'?'active':'paused',updatedAt:new Date().toISOString()});setError('');onRefresh();}catch{setError('Չհաջողվեց պահպանել գրաֆիկը։');}}}>{s.status==='paused'?'Վերսկսել':'Դադարեցնել'}</button></div>
       </article>;
     })}
+    {error&&<p className="ac19-error" role="alert">{error}</p>}
     <Notice>Գրաֆիկի փոփոխությունները պահպանվում են տեղական տվյալներում։ Ավտոմատ պատվերների ուղարկումը դեռ չի գործում առանց backend-ի։</Notice>
   </Panel>;
 }
@@ -195,7 +199,7 @@ function Dashboard({profile,onSave,onLogout}) {
   const orders=readDemoOrders(profile);
   const subscriptions=ownSubscriptions(profile).filter(s=>['active','paused'].includes(s.status));
   const corporate=profile.type==='corporate';
-  const save=next=>{try{onSave(next);setFeedback('Փոփոխությունները պահպանվել են։');}catch{setFeedback('Չհաջողվեց պահպանել տվյալները։');}};
+  const save=next=>{try{onSave(next);setFeedback('Փոփոխությունները պահպանվել են։');return true;}catch{setFeedback('Չհաջողվեց պահպանել տվյալները։');return false;}};
   const navigateTab=id=>{setTab(id);setFeedback('');};
   const displayName=corporate?profile.organization:fullName(profile);
   const initial=(displayName||'O').charAt(0).toUpperCase();

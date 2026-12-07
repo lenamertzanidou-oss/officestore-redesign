@@ -2,486 +2,232 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Breadcrumbs } from '../components/Common';
 import { Icon } from '../components/Icons';
-import { loadStoredProfile, saveStoredProfile } from '../utils/accountProfile';
-import { formatSubscriptionDate, loadWaterSubscriptions } from '../utils/waterSubscriptions';
+import ProductCard from '../components/ProductCard';
+import { products, formatPrice } from '../data/catalog';
+import { useStore } from '../context/StoreContext';
+import { loadStoredProfile, saveStoredProfile, loadDemoSession, openDemoSession, closeDemoSession, readDemoOrders, accountEmail, profileAddresses, sameAccountContact } from '../utils/accountProfile';
+import { buildUpcomingDeliveries, formatSubscriptionDate, loadWaterSubscriptions, saveWaterSubscription } from '../utils/waterSubscriptions';
+import { recurringPaymentLabel } from '../data/paymentMethods';
+import './account-redesign.css';
 
-function GoogleMark() {
-  return (
-    <svg className="google-mark" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <path fill="#4285F4" d="M17.64 9.205c0-.64-.057-1.255-.164-1.845H9v3.49h4.844a4.14 4.14 0 0 1-1.797 2.716v2.258h2.909c1.703-1.568 2.684-3.88 2.684-6.619Z"/>
-      <path fill="#34A853" d="M9 18c2.43 0 4.468-.806 5.956-2.176l-2.91-2.258c-.805.54-1.835.86-3.046.86-2.344 0-4.328-1.585-5.037-3.714H.956v2.332A9 9 0 0 0 9 18Z"/>
-      <path fill="#FBBC05" d="M3.963 10.712A5.41 5.41 0 0 1 3.682 9c0-.594.102-1.17.281-1.712V4.956H.956A9 9 0 0 0 0 9c0 1.45.347 2.824.956 4.044l3.007-2.332Z"/>
-      <path fill="#EA4335" d="M9 3.574c1.322 0 2.508.454 3.442 1.346l2.582-2.582C13.464.892 11.427 0 9 0A9 9 0 0 0 .956 4.956l3.007 2.332C4.672 5.159 6.656 3.574 9 3.574Z"/>
-    </svg>
-  );
+const tabs = [
+  ['overview','grid','Ամփոփում'],
+  ['orders','package','Իմ պատվերները'],
+  ['water','droplet','Պարբերական ջուր'],
+  ['favorites','heart','Նախընտրելիներ'],
+  ['addresses','location','Առաքման հասցեներ'],
+  ['profile','user','Հաշվի տվյալներ'],
+];
+const field = (data,key) => String(data.get(key) || '').trim();
+const fullName = p => [p?.firstName,p?.lastName].filter(Boolean).join(' ');
+const newId = () => globalThis.crypto?.randomUUID?.() || String(Date.now());
+const dateLabel = value => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('hy-AM');
+};
+const ownSubscriptions = p => loadWaterSubscriptions().filter(s => s.customerType === p.type && sameAccountContact(p,s.customer));
+
+function Notice({children}) {
+  return <div className="ac19-notice" role="note"><Icon name="info" size={18}/><span>{children}</span></div>;
+}
+function Panel({title,description,action,children,className=''}) {
+  return <section className={'ac19-panel '+className}>
+    <div className="ac19-panel-head"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>{children}
+  </section>;
+}
+function Empty({icon,title,text,to,label}) {
+  return <div className="ac19-empty"><span><Icon name={icon} size={28}/></span><h3>{title}</h3><p>{text}</p>{to && <Link className="ac19-primary" to={to}>{label}<Icon name="arrow" size={16}/></Link>}</div>;
+}
+function ProfileFields({profile={},corporate=false,edit=false}) {
+  return <>
+    {corporate && <fieldset className="ac19-fieldset"><legend>Կազմակերպության տվյալներ</legend>
+      <label>Կազմակերպության անվանում *<input name="organization" defaultValue={profile.organization} required autoComplete="organization"/></label>
+      <div className="ac19-fields">
+        <label>ՀՎՀՀ *<input name="taxId" defaultValue={profile.taxId} required inputMode="numeric" pattern="[0-9]{8}" maxLength={8} title="8 թվանշան"/></label>
+        <label>Իրավաբանական հասցե *<input name="legalAddress" defaultValue={profile.legalAddress} required autoComplete="street-address"/></label>
+      </div></fieldset>}
+    <fieldset className="ac19-fieldset"><legend>{corporate?'Կոնտակտային անձ':'Անձնական տվյալներ'}</legend>
+      <div className="ac19-fields">
+        <label>Անուն *<input name="firstName" required defaultValue={profile.firstName} autoComplete="given-name"/></label>
+        <label>Ազգանուն *<input name="lastName" required defaultValue={profile.lastName} autoComplete="family-name"/></label>
+      </div>
+      <label>Էլ․ հասցե *<input name="email" required type="email" defaultValue={profile.email} readOnly={edit} autoComplete="email"/></label>
+      <label>Հեռախոս *<input name="phone" required type="tel" defaultValue={profile.phone} autoComplete="tel" placeholder="0XX XX XX XX"/></label>
+    </fieldset>
+  </>;
+}
+function readProfile(data,type,previous={}) {
+  return {...previous,type,firstName:field(data,'firstName'),lastName:field(data,'lastName'),email:accountEmail(field(data,'email')),phone:field(data,'phone'),
+    ...(type==='corporate'?{organization:field(data,'organization'),taxId:field(data,'taxId'),legalAddress:field(data,'legalAddress')}:{})};
 }
 
-function PersonalDashboard({ onLogout, profile }) {
-  const name = profile?.firstName ? `, ${profile.firstName}` : '';
-  const waterSubscription = loadWaterSubscriptions().find(item => item.status === 'active');
-
-  return (
-    <div className="container account-dashboard">
-      <Breadcrumbs items={[{label:'Իմ էջը'}]}/>
-      <div className="dashboard-head">
-        <div>
-          <div className="eyebrow">Իմ OfficeStore</div>
-          <h1>Բարի վերադարձ{name} 👋</h1>
-          <p>Կառավարեք պատվերները, հասցեները և նախընտրած ապրանքները մեկ տեղում։</p>
-        </div>
-        <button className="btn btn-secondary" onClick={onLogout}>
-          <Icon name="logout" size={17}/> Դուրս գալ
-        </button>
-      </div>
-
-      <div className="account-dashboard-grid">
-        <aside className="account-nav">
-          <button className="is-active"><Icon name="grid"/> Ամփոփում</button>
-          <button><Icon name="package"/> Պատվերներ <span>12</span></button>
-          <button><Icon name="heart"/> Նախընտրելիներ</button>
-          <button><Icon name="location"/> Հասցեներ</button>
-          <button><Icon name="user"/> Հաշվի տվյալներ</button>
-        </aside>
-
-        <main className="account-main">
-          <div className="account-stat-grid">
-            <div><small>Վերջին 30 օրը</small><strong>48,700 ֏</strong><span>Գնումներ</span></div>
-            <div><small>Հաջող առաքումներ</small><strong>4</strong><span>Պատվեր</span></div>
-            <div><small>Պահպանված</small><strong>8</strong><span>Ապրանք</span></div>
-          </div>
-
-          <section className="recent-order">
-            <div className="section-mini-head">
-              <div><h2>Վերջին պատվերը</h2><span>#OS-1042 · 5 ապրանք</span></div>
-              <span className="status-pill">Առաքված է</span>
-            </div>
-            <div className="recent-order-items"><span>A4</span><span>💧</span><span>☕</span><span>+2</span></div>
-            <div className="recent-order-bottom">
-              <strong>26,480 ֏</strong>
-              <button className="btn btn-primary">Կրկնել պատվերը</button>
-            </div>
-          </section>
-
-          {waterSubscription && (
-            <section className="account-water-subscription">
-              <div className="section-mini-head">
-                <div>
-                  <span className="corporate-section-kicker">Պարբերական ջուր</span>
-                  <h2>Ակտիվ առաքման գրաֆիկ</h2>
-                </div>
-                <span className="status-pill">Ակտիվ</span>
-              </div>
-              <div className="account-water-subscription-row">
-                <span><Icon name="droplet" size={18}/></span>
-                <div><small>Հաջորդ առաքում</small><strong>{formatSubscriptionDate(waterSubscription.nextDeliveryDate)}</strong></div>
-                <div><small>Քանակ</small><strong>{waterSubscription.quantity} տարա</strong></div>
-                <Link to="/water-subscription">Կառավարել <Icon name="arrow" size={14}/></Link>
-              </div>
-            </section>
-          )}
-
-          <section className="quick-actions">
-            <h2>Արագ գործողություններ</h2>
-            <div>
-              <Link to="/shop"><Icon name="search"/><span><strong>Գտնել ապրանք</strong><small>Որոնել ամբողջ կատալոգում</small></span><Icon name="arrow"/></Link>
-              <Link to="/water-subscription"><Icon name="refresh"/><span><strong>Պարբերական ջուր</strong><small>{waterSubscription ? 'Փոփոխել առաքման գրաֆիկը' : 'Ստեղծել առաքման գրաֆիկ'}</small></span><Icon name="arrow"/></Link>
-              <Link to="/delivery"><Icon name="truck"/><span><strong>Առաքման պայմաններ</strong><small>Ժամկետներ և գներ</small></span><Icon name="arrow"/></Link>
-            </div>
-          </section>
-        </main>
-      </div>
-    </div>
-  );
-}
-
-function CorporateDashboard({ onLogout, profile }) {
-  const companyName = profile?.organization || 'Կորպորատիվ հաշիվ';
-  const waterSubscription = loadWaterSubscriptions().find(item => item.status === 'active' && item.customerType === 'corporate');
-  const contactName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || 'Կոնտակտային անձ';
-
-  return (
-    <div className="container account-dashboard corporate-dashboard">
-      <Breadcrumbs items={[{label:'Իմ էջը'}, {label:'Կորպորատիվ հաշիվ'}]}/>
-
-      <div className="dashboard-head corporate-dashboard-head">
-        <div>
-          <div className="eyebrow">OfficeStore Business</div>
-          <h1>{companyName}</h1>
-          <p>{profile?.taxId ? `ՀՎՀՀ՝ ${profile.taxId} · ` : ''}Կազմակերպության գնումների և առաքումների կառավարում։</p>
-        </div>
-        <button className="btn btn-secondary" onClick={onLogout}>
-          <Icon name="logout" size={17}/> Դուրս գալ
-        </button>
-      </div>
-
-      <div className="account-dashboard-grid corporate-dashboard-grid">
-        <aside className="account-nav corporate-account-nav">
-          <button className="is-active"><Icon name="grid"/> Ամփոփում</button>
-          <button><Icon name="package"/> Պատվերներ <span>0</span></button>
-          <button><Icon name="building"/> Կազմակերպություն</button>
-          <button><Icon name="location"/> Հասցեներ</button>
-          <button><Icon name="user"/> Կոնտակտային անձ</button>
-        </aside>
-
-        <main className="account-main corporate-account-main">
-          <div className="account-stat-grid corporate-stat-grid">
-            <div><small>Այս ամսվա գնումներ</small><strong>0 ֏</strong><span>Նոր հաշիվ</span></div>
-            <div><small>Պատվերներ</small><strong>0</strong><span>Դեռ չկան</span></div>
-            <div><small>Առաքման հասցեներ</small><strong>{profile?.legalAddress ? '1' : '0'}</strong><span>Պահպանված</span></div>
-          </div>
-
-          <section className="corporate-profile-card">
-            <div className="section-mini-head">
-              <div>
-                <span className="corporate-section-kicker">Կազմակերպության պրոֆիլ</span>
-                <h2>{companyName}</h2>
-              </div>
-              <span className="corporate-account-badge"><Icon name="building" size={14}/> Business</span>
-            </div>
-
-            <div className="corporate-profile-grid">
-              <div><small>ՀՎՀՀ</small><strong>{profile?.taxId || '—'}</strong></div>
-              <div><small>Իրավաբանական հասցե</small><strong>{profile?.legalAddress || '—'}</strong></div>
-              <div><small>Կոնտակտային անձ</small><strong>{contactName}</strong></div>
-              <div><small>Հեռախոս</small><strong>{profile?.phone || '—'}</strong></div>
-              <div className="corporate-profile-wide"><small>Կորպորատիվ էլ․ հասցե</small><strong>{profile?.email || '—'}</strong></div>
-            </div>
-          </section>
-
-          <section className="corporate-empty-orders">
-            <div className="corporate-empty-icon"><Icon name="package" size={22}/></div>
-            <div>
-              <h2>Դեռ պատվերներ չկան</h2>
-              <p>Սկսեք առաջին կորպորատիվ պատվերը կատալոգից։ Պատվերների պատմությունն այստեղ ավտոմատ կկազմակերպվի։</p>
-            </div>
-            <Link className="btn btn-primary" to="/shop">Բացել կատալոգը <Icon name="arrow" size={15}/></Link>
-          </section>
-
-          <section className="quick-actions corporate-quick-actions">
-            <h2>Արագ գործողություններ</h2>
-            <div>
-              <Link to="/shop"><Icon name="search"/><span><strong>Նոր պատվեր</strong><small>Ընտրել ապրանքներ կատալոգից</small></span><Icon name="arrow"/></Link>
-              <Link to="/water-subscription"><Icon name="refresh"/><span><strong>Պարբերական ջուր</strong><small>{waterSubscription ? 'Փոփոխել ակտիվ գրաֆիկը' : 'Ստեղծել առաքման գրաֆիկ'}</small></span><Icon name="arrow"/></Link>
-              <Link to="/delivery"><Icon name="truck"/><span><strong>Առաքման պայմաններ</strong><small>Ժամկետներ և գոտիներ</small></span><Icon name="arrow"/></Link>
-              <Link to="/contact"><Icon name="phone"/><span><strong>Կապ մեզ հետ</strong><small>Կորպորատիվ հարցերի համար</small></span><Icon name="arrow"/></Link>
-            </div>
-          </section>
-        </main>
-      </div>
-    </div>
-  );
-}
-
-export default function AccountPage() {
-  const [mode, setMode] = useState('login');
-  const [demoLogged, setDemoLogged] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [registerType, setRegisterType] = useState('personal');
-  const [accountProfile, setAccountProfile] = useState(() => loadStoredProfile());
-  const [loggedAccountType, setLoggedAccountType] = useState(null);
-
-  const logout = () => {
-    setDemoLogged(false);
-    setLoggedAccountType(null);
-  };
-
-  const login = (e) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const loginValue = String(data.get('login') || '').trim().toLowerCase();
-    const stored = loadStoredProfile();
-
-    if (stored?.email && stored.email.toLowerCase() === loginValue) {
-      setAccountProfile(stored);
-      setLoggedAccountType(stored.type || 'personal');
-    } else {
-      setLoggedAccountType('personal');
+function Auth({onLogin}) {
+  const [mode,setMode]=useState('login');
+  const [type,setType]=useState('personal');
+  const [error,setError]=useState('');
+  const stored=loadStoredProfile();
+  const switchMode=value=>{setMode(value);setError('');};
+  const submit=e=>{
+    e.preventDefault();setError('');
+    const data=new FormData(e.currentTarget);
+    if(mode==='login'){
+      const saved=loadStoredProfile();
+      if(!saved || accountEmail(saved.email)!==accountEmail(field(data,'email'))){
+        setError('Այս էլ․ հասցեով տվյալ դիտարկիչում պահպանված պրոֆիլ չկա։');return;
+      }
+      onLogin(saved);return;
     }
-
-    setDemoLogged(true);
+    const profile=readProfile(data,type);
+    if(!profile.firstName || !profile.lastName || !profile.phone || (type==='corporate'&&(!profile.organization||!profile.legalAddress))){
+      setError('Լրացրեք բոլոր պարտադիր դաշտերը։');return;
+    }
+    if(loadStoredProfile()?.email){
+      setError('Այս դիտարկիչում արդեն կա պահպանված պրոֆիլ։ Օգտագործեք տեղական մուտքը՝ այն կառավարելու համար։');return;
+    }
+    try{saveStoredProfile(profile);onLogin(profile);}catch{setError('Չհաջողվեց պահպանել տվյալները։ Ստուգեք դիտարկիչի պահեստը։');}
   };
-
-  const register = (e) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-
-    const profile = registerType === 'corporate'
-      ? {
-          type: 'corporate',
-          organization: String(data.get('organization') || '').trim(),
-          taxId: String(data.get('taxId') || '').trim(),
-          legalAddress: String(data.get('legalAddress') || '').trim(),
-          firstName: String(data.get('firstName') || '').trim(),
-          lastName: String(data.get('lastName') || '').trim(),
-          phone: String(data.get('phone') || '').trim(),
-          email: String(data.get('email') || '').trim(),
-        }
-      : {
-          type: 'personal',
-          firstName: String(data.get('firstName') || '').trim(),
-          lastName: String(data.get('lastName') || '').trim(),
-          phone: String(data.get('phone') || '').trim(),
-          email: String(data.get('email') || '').trim(),
-        };
-
-    saveStoredProfile(profile);
-    setAccountProfile(profile);
-    setLoggedAccountType(profile.type);
-    setDemoLogged(true);
-  };
-
-  const googleLogin = () => {
-    setLoggedAccountType('personal');
-    setDemoLogged(true);
-  };
-
-  if (demoLogged) {
-    return loggedAccountType === 'corporate'
-      ? <CorporateDashboard onLogout={logout} profile={accountProfile}/>
-      : <PersonalDashboard onLogout={logout} profile={accountProfile}/>;
-  }
-
-  return (
-    <div className="account-page account-auth-page">
-      <div className="container">
-        <Breadcrumbs items={[{label:'Իմ էջը'}]}/>
-
-        <div className="account-shell">
-          <section className={`account-benefit ${mode === 'register' ? `account-benefit--register ${registerType === 'corporate' ? 'account-benefit--corporate' : ''}` : 'account-benefit--login'}`} aria-labelledby="account-benefit-title">
-            {mode === 'login' ? (
-              <>
-                <div className="account-benefit-top">
-                  <div className="account-benefit-eyebrow"><span/> OfficeStore հաշիվ</div>
-                  <h1 id="account-benefit-title">Ձեր գնումները՝ ավելի արագ և կազմակերպված</h1>
-                  <p>Մուտք գործեք մեկ անգամ և պահեք պատվերների պատմությունը, հասցեները ու նախընտրած ապրանքները մեկ տեղում։</p>
-                </div>
-
-                <div className="account-benefit-list">
-                  <span><i><Icon name="check" size={14}/></i> Կրկնել նախորդ պատվերը մեկ հպումով</span>
-                  <span><i><Icon name="check" size={14}/></i> Հետևել պատվերի կարգավիճակին</span>
-                  <span><i><Icon name="check" size={14}/></i> Պահպանել հաճախ օգտագործվող հասցեները</span>
-                  <span><i><Icon name="check" size={14}/></i> Պահել wishlist-ը հաշվի մեջ</span>
-                </div>
-
-                <div className="account-access-panel">
-                  <div className="account-access-head">
-                    <span className="account-access-icon"><Icon name="user" size={17}/></span>
-                    <div>
-                      <small>Մուտք գործելուց հետո</small>
-                      <strong>Ձեր անձնական OfficeStore տարածքը</strong>
-                    </div>
-                  </div>
-                  <div className="account-access-grid">
-                    <span><Icon name="package" size={15}/><b>Պատվերների պատմություն</b></span>
-                    <span><Icon name="location" size={15}/><b>Պահպանված հասցեներ</b></span>
-                    <span><Icon name="heart" size={15}/><b>Wishlist և նախընտրելիներ</b></span>
-                  </div>
-                </div>
-              </>
-            ) : registerType === 'corporate' ? (
-              <>
-                <div className="account-benefit-top">
-                  <div className="account-benefit-eyebrow"><span/> OfficeStore Business</div>
-                  <h1 id="account-benefit-title">Կորպորատիվ գնումները՝ մեկ կազմակերպված հաշվով</h1>
-                  <p>Ստեղծեք կազմակերպության հաշիվ՝ պատվերների, առաքման հասցեների և հաշվարկային տվյալների կառավարումը մեկ տեղում պահելու համար։</p>
-                </div>
-
-                <div className="account-benefit-list account-benefit-list--register">
-                  <span><i><Icon name="check" size={14}/></i> Կազմակերպության տվյալները՝ մեկ պրոֆիլում</span>
-                  <span><i><Icon name="check" size={14}/></i> Պատվերների և առաքումների միասնական պատմություն</span>
-                  <span><i><Icon name="check" size={14}/></i> Հարմար տվյալներ փաստաթղթավորման համար</span>
-                </div>
-
-                <div className="account-register-guide account-register-guide--business">
-                  <div className="account-register-guide-head">
-                    <span className="account-access-icon"><Icon name="building" size={17}/></span>
-                    <div>
-                      <small>Կորպորատիվ գրանցում</small>
-                      <strong>3 քայլ՝ կազմակերպության հաշիվը պատրաստ է</strong>
-                    </div>
-                  </div>
-                  <div className="account-register-steps">
-                    <div><b>01</b><span>Կազմակերպություն և ՀՎՀՀ</span></div>
-                    <div><b>02</b><span>Կոնտակտային տվյալներ</span></div>
-                    <div><b>03</b><span>Հաշվի անվտանգություն</span></div>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="account-benefit-top">
-                  <div className="account-benefit-eyebrow"><span/> Նոր OfficeStore հաշիվ</div>
-                  <h1 id="account-benefit-title">Ստեղծեք հաշիվ՝ հաջորդ պատվերը ավելի արագ կատարելու համար</h1>
-                  <p>Գրանցումը տևում է ընդամենը մի քանի քայլ, իսկ հետո հասցեները, պատվերներն ու նախընտրած ապրանքները միշտ հասանելի կլինեն մեկ տեղում։</p>
-                </div>
-
-                <div className="account-benefit-list account-benefit-list--register">
-                  <span><i><Icon name="check" size={14}/></i> Ավելի արագ checkout՝ պահպանված տվյալներով</span>
-                  <span><i><Icon name="check" size={14}/></i> Պատվերների պատմություն և կարգավիճակ</span>
-                  <span><i><Icon name="check" size={14}/></i> Wishlist և հաճախ օգտագործվող հասցեներ</span>
-                </div>
-
-                <div className="account-register-guide">
-                  <div className="account-register-guide-head">
-                    <span className="account-access-icon"><Icon name="user" size={17}/></span>
-                    <div>
-                      <small>Գրանցումը պարզ է</small>
-                      <strong>3 քայլ՝ ձեր հաշիվը պատրաստ է</strong>
-                    </div>
-                  </div>
-                  <div className="account-register-steps">
-                    <div><b>01</b><span>Անուն և կապ</span></div>
-                    <div><b>02</b><span>Գաղտնաբառ</span></div>
-                    <div><b>03</b><span>Պատրաստ է</span></div>
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className="account-benefit-note">
-              <Icon name="shield" size={16}/>
-              <span>{mode === 'register' && registerType === 'corporate'
-                ? 'Կազմակերպության և կոնտակտային տվյալները պահպանվում են անվտանգ և օգտագործվում են միայն հաշվի, պատվերների ու սպասարկման համար։'
-                : mode === 'register'
-                  ? 'Ձեր տվյալները պահպանվում են անվտանգ և օգտագործվում են միայն հաշվի ու պատվերների սպասարկման համար։'
-                  : 'Ձեր հաշվի տվյալները օգտագործվում են միայն պատվերների և սպասարկման համար։'}</span>
-            </div>
-          </section>
-
-          <section className="auth-card">
-            <div className="auth-tabs" role="tablist" aria-label="Հաշվի գործողություններ">
-              <button type="button" role="tab" aria-selected={mode === 'login'} className={mode==='login'?'is-active':''} onClick={() => setMode('login')}>Մուտք</button>
-              <button type="button" role="tab" aria-selected={mode === 'register'} className={mode==='register'?'is-active':''} onClick={() => setMode('register')}>Գրանցվել</button>
-            </div>
-
-            {mode === 'login' ? (
-              <form className="form-stack account-form" onSubmit={login}>
-                <header className="auth-head">
-                  <span className="auth-kicker">Վերադարձող հաճախորդ</span>
-                  <h2>Բարի վերադարձ</h2>
-                  <p>Մուտք գործեք ձեր էլ․ հասցեով և գաղտնաբառով։ Եթե հասցեն կապված է կորպորատիվ պրոֆիլի հետ, կբացվի Business dashboard-ը։</p>
-                </header>
-
-                <label>
-                  <span>Էլ․ հասցե</span>
-                  <input name="login" required type="email" autoComplete="username" placeholder="name@example.com"/>
-                </label>
-
-                <label>
-                  <span>Գաղտնաբառ</span>
-                  <div className="input-icon-right">
-                    <input name="password" required type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••"/>
-                    <button type="button" className="password-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Թաքցնել գաղտնաբառը' : 'Ցույց տալ գաղտնաբառը'}>
-                      <Icon name="eye" size={17}/>
-                    </button>
-                  </div>
-                </label>
-
-                <div className="auth-options">
-                  <label className="remember-check"><input type="checkbox"/> <span>Հիշել ինձ</span></label>
-                  <button type="button">Մոռացե՞լ եք գաղտնաբառը</button>
-                </div>
-
-                <button className="btn btn-primary btn-lg full-width auth-submit">Մուտք գործել</button>
-
-                <div className="auth-divider"><span>կամ շարունակել</span></div>
-
-                <button type="button" className="google-btn" onClick={googleLogin}>
-                  <GoogleMark/>
-                  <span>Շարունակել Google-ով</span>
-                </button>
-
-                <p className="auth-secure-note"><Icon name="lock" size={13}/> Անվտանգ մուտք՝ ձեր տվյալները պաշտպանված են։</p>
-                <button type="button" className="demo-login" onClick={googleLogin}>Բացել անհատական dashboard demo-ն <Icon name="arrow" size={14}/></button>
-              </form>
-            ) : (
-              <form className="form-stack account-form" onSubmit={register}>
-                <header className="auth-head">
-                  <span className="auth-kicker">{registerType === 'corporate' ? 'Կորպորատիվ հաճախորդ' : 'Նոր հաճախորդ'}</span>
-                  <h2>{registerType === 'corporate' ? 'Ստեղծել բիզնես հաշիվ' : 'Ստեղծել հաշիվ'}</h2>
-                  <p>{registerType === 'corporate' ? 'Լրացրեք կազմակերպության և հիմնական կոնտակտային տվյալները։' : 'Մի քանի տվյալ, որպեսզի հաջորդ գնումը լինի ավելի արագ և հարմար։'}</p>
-                </header>
-
-                <div className="account-type-switch" role="radiogroup" aria-label="Հաշվի տեսակ">
-                  <button type="button" role="radio" aria-checked={registerType === 'personal'} className={registerType === 'personal' ? 'is-active' : ''} onClick={() => setRegisterType('personal')}>
-                    <Icon name="user" size={16}/>
-                    <span><strong>Անհատ</strong><small>Անձնական գնումների համար</small></span>
-                  </button>
-                  <button type="button" role="radio" aria-checked={registerType === 'corporate'} className={registerType === 'corporate' ? 'is-active' : ''} onClick={() => setRegisterType('corporate')}>
-                    <Icon name="building" size={16}/>
-                    <span><strong>Կորպորատիվ</strong><small>Կազմակերպությունների համար</small></span>
-                  </button>
-                </div>
-
-                {registerType === 'corporate' ? (
-                  <>
-                    <div className="corporate-form-section">
-                      <div className="corporate-form-section-head">
-                        <span><Icon name="building" size={15}/></span>
-                        <div><strong>Կազմակերպության տվյալներ</strong><small>Պարտադիր դաշտերը նշված են աստղանիշով</small></div>
-                      </div>
-
-                      <label><span>Կազմակերպության անվանում *</span><input name="organization" required autoComplete="organization" placeholder="Օր.՝ «ABC Group» ՍՊԸ"/></label>
-
-                      <div className="form-row">
-                        <label><span>ՀՎՀՀ *</span><input name="taxId" required inputMode="numeric" autoComplete="off" placeholder="Օր.՝ 01234567"/></label>
-                        <label><span>Իրավաբանական հասցե *</span><input name="legalAddress" required autoComplete="street-address" placeholder="Քաղաք, փողոց, շենք"/></label>
-                      </div>
-                    </div>
-
-                    <div className="corporate-form-section">
-                      <div className="corporate-form-section-head">
-                        <span><Icon name="user" size={15}/></span>
-                        <div><strong>Կոնտակտային անձ</strong><small>Մարդը, ում հետ կարող ենք կապ հաստատել պատվերների հարցերով</small></div>
-                      </div>
-
-                      <div className="form-row">
-                        <label><span>Անուն *</span><input name="firstName" required autoComplete="given-name" placeholder="Անուն"/></label>
-                        <label><span>Ազգանուն *</span><input name="lastName" required autoComplete="family-name" placeholder="Ազգանուն"/></label>
-                      </div>
-
-                      <label><span>Հեռախոս *</span><input name="phone" required type="tel" autoComplete="tel" placeholder="0XX XX XX XX"/></label>
-                      <label><span>Կորպորատիվ էլ․ հասցե *</span><input name="email" required type="email" autoComplete="email" placeholder="name@company.am"/></label>
-                    </div>
-
-                    <label><span>Գաղտնաբառ *</span><input name="password" required type="password" minLength="8" autoComplete="new-password" placeholder="Առնվազն 8 նիշ"/></label>
-                  </>
-                ) : (
-                  <>
-                    <div className="form-row">
-                      <label><span>Անուն *</span><input name="firstName" required autoComplete="given-name" placeholder="Անուն"/></label>
-                      <label><span>Ազգանուն *</span><input name="lastName" required autoComplete="family-name" placeholder="Ազգանուն"/></label>
-                    </div>
-
-                    <label><span>Էլ․ հասցե *</span><input name="email" required type="email" autoComplete="email" placeholder="name@example.com"/></label>
-                    <label><span>Հեռախոս</span><input name="phone" type="tel" autoComplete="tel" placeholder="0XX XX XX XX"/></label>
-                    <label><span>Գաղտնաբառ *</span><input name="password" required type="password" minLength="8" autoComplete="new-password" placeholder="Առնվազն 8 նիշ"/></label>
-                  </>
-                )}
-
-                <label className="terms-check">
-                  <input required type="checkbox"/>
-                  <span>Համաձայն եմ <Link to="/terms">օգտագործման պայմաններին</Link> և <Link to="/privacy">գաղտնիության քաղաքականությանը</Link>։</span>
-                </label>
-
-                <button className="btn btn-primary btn-lg full-width auth-submit">
-                  {registerType === 'corporate' ? 'Ստեղծել կորպորատիվ հաշիվ' : 'Ստեղծել հաշիվ'}
-                </button>
-
-                {registerType === 'personal' && (
-                  <>
-                    <div className="auth-divider"><span>կամ գրանցվել</span></div>
-                    <button type="button" className="google-btn" onClick={googleLogin}>
-                      <GoogleMark/>
-                      <span>Շարունակել Google-ով</span>
-                    </button>
-                  </>
-                )}
-              </form>
-            )}
-          </section>
+  return <div className="container ac19 ac19-auth">
+    <Breadcrumbs items={[{label:'Իմ էջը'}]}/>
+    <div className="ac19-auth-layout">
+      <section className="ac19-welcome">
+        <div className="ac19-kicker"><Icon name="user" size={17}/> OfficeStore</div>
+        <h1>{mode==='register'&&type==='corporate'?'Ձեր կազմակերպության գնումները՝ մեկ վայրում':'Ձեր գնումները՝ միշտ ձեռքի տակ'}</h1>
+        <p>Պահպանեք հաճախ օգտագործվող տվյալները, դիտեք պատվերները և կառավարեք ջրի առաքման գրաֆիկը մեկ հարմար տարածքում։</p>
+        <div className="ac19-benefits">
+          {[['package','Պատվերների պատմություն','Դիտեք և կրկնեք տեղական պատվերները'],['droplet','Պարբերական ջուր','Կառավարեք առաքման օրերը'],['location','Հարմար առաքում','Պահպանեք ձեր հասցեները'],['heart','Նախընտրելի ապրանքներ','Արագ գտեք անհրաժեշտը']].map(([icon,title,desc])=><div key={icon}><span><Icon name={icon} size={22}/></span><div><strong>{title}</strong><small>{desc}</small></div></div>)}
         </div>
+        <div className="ac19-welcome-foot"><Icon name="phone" size={19}/><span>Հարցե՞ր ունեք։ <a href="tel:+37410338833">010 33 88 33</a></span></div>
+      </section>
+      <section className="ac19-auth-card">
+        <div className="ac19-switch" role="group" aria-label="Հաշվի գործողություն">
+          <button type="button" aria-pressed={mode==='login'} onClick={()=>switchMode('login')}>Մուտք</button>
+          <button type="button" aria-pressed={mode==='register'} onClick={()=>switchMode('register')}>Գրանցում</button>
+        </div>
+        <h2>{mode==='login'?'Բարի վերադարձ':'Ստեղծեք ձեր պրոֆիլը'}</h2>
+        <p className="ac19-lead">{mode==='login'?'Բացեք այս դիտարկիչում պահպանված պրոֆիլը։':'Ընտրեք հաճախորդի տեսակը և լրացրեք տվյալները։'}</p>
+        <Notice>Փորձնական տարբերակ․ տվյալները պահպանվում են այս դիտարկիչում։ Իրական նույնականացումը, գաղտնաբառով և Google-ով մուտքը դեռ միացված չեն։</Notice>
+        <form className="ac19-form" onSubmit={submit} key={mode}>
+          {mode==='login'?<label>Էլ․ հասցե<input type="email" name="email" required autoComplete="email" placeholder="name@example.com"/></label>:<>
+            <div className="ac19-types" role="group" aria-label="Հաճախորդի տեսակ">
+              {[['personal','user','Ֆիզիկական անձ'],['corporate','building','Իրավաբանական անձ']].map(([id,icon,label])=><button key={id} type="button" aria-pressed={type===id} onClick={()=>{setType(id);setError('');}}><Icon name={icon} size={20}/>{label}</button>)}
+            </div>
+            <ProfileFields corporate={type==='corporate'}/>
+            <label className="ac19-consent"><input required type="checkbox"/><span>Համաձայն եմ <Link to="/terms">օգտագործման պայմաններին</Link> և <Link to="/privacy">գաղտնիության քաղաքականությանը</Link>։</span></label>
+          </>}
+          {error&&<p className="ac19-error" role="alert">{error}</p>}
+          <button className="ac19-primary" type="submit">{mode==='login'?'Բացել պրոֆիլը':'Պահպանել պրոֆիլը'}<Icon name="arrow" size={17}/></button>
+        </form>
+        {mode==='login'&&<p className="ac19-alt">Դեռ պրոֆիլ չունե՞ք։ <button onClick={()=>switchMode('register')}>Գրանցվել</button></p>}
+        {mode==='register'&&stored?.email&&<p className="ac19-alt">Արդեն ունեք տեղական պրոֆիլ։ <button onClick={()=>switchMode('login')}>Մուտք</button></p>}
+        <Link className="ac19-back" to="/shop">Շարունակել առանց գրանցման <Icon name="arrow" size={15}/></Link>
+      </section>
+    </div>
+  </div>;
+}
+function Addresses({profile,onSave}) {
+  const [editing,setEditing]=useState(null);
+  const [error,setError]=useState('');
+  const addresses=profileAddresses(profile);
+  const save=e=>{
+    e.preventDefault();const data=new FormData(e.currentTarget);
+    const address={id:editing?.id||newId(),label:field(data,'label'),city:field(data,'city'),address:field(data,'address'),notes:field(data,'notes')};
+    if(!address.label||!address.city||!address.address){setError('Լրացրեք բոլոր պարտադիր դաշտերը։');return;}
+    const next=addresses.some(a=>a.id===address.id)?addresses.map(a=>a.id===address.id?address:a):[...addresses,address];
+    onSave({...profile,addresses:next,defaultAddressId:profile.defaultAddressId||address.id});setEditing(null);setError('');
+  };
+  return <Panel title="Առաքման հասցեներ" description="Պահպանեք տունը, գրասենյակը կամ այլ հաճախ օգտագործվող հասցեներ։" action={<button className="ac19-secondary" onClick={()=>{setEditing({});setError('');}}><Icon name="plus" size={16}/> Ավելացնել</button>}>
+    {editing&&<form className="ac19-form ac19-address-form" onSubmit={save} key={editing.id||'new'}>
+      <div className="ac19-fields"><label>Անվանում *<input name="label" defaultValue={editing.label} required placeholder="Տուն / Գրասենյակ"/></label><label>Քաղաք *<input name="city" defaultValue={editing.city||'Երևան'} required/></label></div>
+      <label>Հասցե *<input name="address" defaultValue={editing.address} required/></label>
+      <label>Լրացուցիչ նշում<textarea name="notes" rows={2} defaultValue={editing.notes}/></label>
+      {error&&<p className="ac19-error" role="alert">{error}</p>}
+      <div className="ac19-actions"><button className="ac19-primary">Պահպանել</button><button type="button" className="ac19-secondary" onClick={()=>setEditing(null)}>Չեղարկել</button></div>
+    </form>}
+    {!addresses.length&&!editing&&<Empty icon="location" title="Դեռ հասցեներ չկան" text="Ավելացրեք առաջին առաքման հասցեն։"/>}
+    <div className="ac19-addresses">{addresses.map(a=><article key={a.id} className="ac19-address"><span className="ac19-icon"><Icon name="location"/></span><div><h3>{a.label}</h3><p>{a.city}, {a.address}</p>{a.notes&&<small>{a.notes}</small>}{profile.defaultAddressId===a.id&&<span className="ac19-chip">Հիմնական հասցե</span>}</div><div className="ac19-actions"><button className="ac19-text" onClick={()=>{setEditing(a);setError('');}}>Խմբագրել</button>{profile.defaultAddressId!==a.id&&<button className="ac19-text" onClick={()=>onSave({...profile,defaultAddressId:a.id})}>Դարձնել հիմնական</button>}<button className="ac19-danger" onClick={()=>{if(!window.confirm('Հեռացնե՞լ այս հասցեն։'))return;const next=addresses.filter(x=>x.id!==a.id);onSave({...profile,addresses:next,defaultAddressId:profile.defaultAddressId===a.id?next[0]?.id||null:profile.defaultAddressId});if(editing?.id===a.id)setEditing(null);}}>Հեռացնել</button></div></article>)}</div>
+  </Panel>;
+}
+function Profile({profile,onSave}) {
+  return <Panel title="Հաշվի տվյալներ" description="Թարմացրեք կոնտակտային և կազմակերպության տվյալները։">
+    <form className="ac19-form" onSubmit={e=>{e.preventDefault();const next=readProfile(new FormData(e.currentTarget),profile.type,profile);if(!next.firstName||!next.lastName||!next.phone||(profile.type==='corporate'&&(!next.organization||!next.legalAddress)))return;onSave(next);}}>
+      <ProfileFields profile={profile} corporate={profile.type==='corporate'} edit/>
+      <p className="ac19-lead">Էլ․ հասցեի փոփոխությունը և հաշվի անվտանգության կարգավորումները հասանելի կլինեն իրական նույնականացման համակարգը միացնելուց հետո։</p>
+      <button className="ac19-primary">Պահպանել փոփոխությունները <Icon name="check" size={16}/></button>
+    </form>
+  </Panel>;
+}
+function Orders({orders}) {
+  const {addToCart}=useStore();
+  const [expanded,setExpanded]=useState(null);
+  const [message,setMessage]=useState('');
+  const repeat=order=>{
+    const available=order.lines.filter(line=>products.some(p=>p.id===line.id&&p.stock>0));
+    available.forEach(line=>addToCart(products.find(p=>p.id===line.id),line.quantity));
+    setMessage(available.length===0?'Այս պատվերի ապրանքներն այժմ հասանելի չեն։':available.length<order.lines.length?'Հասանելի ապրանքներն ավելացվել են զամբյուղում։ Մնացածը հասանելի չեն։':'Ապրանքներն ավելացվել են զամբյուղում՝ ընթացիկ գներով։');
+  };
+  return <Panel title="Իմ պատվերները" description="Այս դիտարկիչում պահպանված փորձնական պատվերները։">
+    {!orders.length?<Empty icon="package" title="Դեռ պատվերներ չկան" text="Կատարեք առաջին պատվերը կատալոգից։" to="/shop" label="Բացել կատալոգը"/>:<div className="ac19-orders">
+      {orders.map(o=><article className="ac19-order" key={o.id}><div className="ac19-order-row"><span className="ac19-icon"><Icon name="package"/></span><div><strong>{o.id}</strong><small>{dateLabel(o.createdAt)} · {o.lines.length} ապրանքատեսակ</small></div><div><span className="ac19-chip ac19-chip-warm">Փորձնական</span><strong>{formatPrice(o.total)}</strong></div></div>
+      <div className="ac19-actions"><button className="ac19-secondary" aria-expanded={expanded===o.id} onClick={()=>setExpanded(expanded===o.id?null:o.id)}>Մանրամասներ</button><button className="ac19-primary" onClick={()=>repeat(o)}>Կրկնել պատվերը</button></div>
+      {expanded===o.id&&<div className="ac19-order-detail">{o.lines.map(l=><div key={l.id}><span>{l.name} × {l.quantity}</span><strong>{formatPrice(l.price*l.quantity)}</strong></div>)}<div><span>Առաքում</span><strong>{formatPrice(o.deliveryFee)}</strong></div><div><span>Նախատեսված օր</span><strong>{o.deliveryLabel||'—'}</strong></div><div><span>Վճարման եղանակ</span><strong>{o.paymentLabel||'—'}</strong></div></div>}</article>)}
+    </div>}
+    {message&&<p role="status" className="ac19-feedback">{message} <Link to="/cart">Բացել զամբյուղը</Link></p>}
+  </Panel>;
+}
+function Water({subscriptions,onRefresh}) {
+  return <Panel className="ac19-water-panel" title="Պարբերական ջուր" description="Ապարան 18,9 լ · Ձեր առաքման գրաֆիկը" action={<Link className="ac19-secondary" to="/water-subscription"><Icon name="calendar" size={16}/> {subscriptions.length?'Բացել օրացույցը':'Ստեղծել գրաֆիկ'}</Link>}>
+    {!subscriptions.length?<Empty icon="droplet" title="Դեռ գրաֆիկ չունեք" text="Նշեք ամսվա հարմար օրերը և ջրի անհրաժեշտ քանակը։" to="/water-subscription" label="Պլանավորել առաքումը"/>:subscriptions.map(s=>{
+      const dates=buildUpcomingDeliveries(s.schedule);
+      return <article className="ac19-water-card" key={s.id}><div className="ac19-order-row"><span className="ac19-icon"><Icon name="droplet" size={24}/></span><div><strong>Ապարան ջուր 18,9 լ</strong><small>{s.quantity} տարա · {recurringPaymentLabel(s.customerType,s.paymentMethod)}</small></div><span className={'ac19-chip '+(s.status==='paused'?'ac19-chip-warm':'')}>{s.status==='paused'?'Դադարեցված':'Պահպանված գրաֆիկ'}</span></div>
+        <div className="ac19-water-meta"><div><small>Հաջորդ պլանավորված օրը</small><strong>{s.status==='paused'?'—':formatSubscriptionDate(dates[0])||'—'}</strong></div><div><small>Առաքման հասցե</small><strong>{s.address}</strong></div></div>
+        <div className="ac19-actions"><Link className="ac19-primary" to={'/water-subscription?edit='+encodeURIComponent(s.id)}>Խմբագրել գրաֆիկը</Link><button className="ac19-secondary" onClick={()=>{if(s.status!=='paused'&&!window.confirm('Դադարեցնե՞լ պարբերական գրաֆիկը։'))return;saveWaterSubscription({...s,status:s.status==='paused'?'active':'paused',updatedAt:new Date().toISOString()});onRefresh();}}>{s.status==='paused'?'Վերսկսել':'Դադարեցնել'}</button></div>
+      </article>;
+    })}
+    <Notice>Գրաֆիկի փոփոխությունները պահպանվում են տեղական տվյալներում։ Ավտոմատ պատվերների ուղարկումը դեռ չի գործում առանց backend-ի։</Notice>
+  </Panel>;
+}
+function Dashboard({profile,onSave,onLogout}) {
+  const [tab,setTab]=useState('overview');
+  const [feedback,setFeedback]=useState('');
+  const [,refresh]=useState(0);
+  const {wishlist}=useStore();
+  const favorites=products.filter(p=>wishlist.includes(p.id));
+  const orders=readDemoOrders(profile);
+  const subscriptions=ownSubscriptions(profile).filter(s=>['active','paused'].includes(s.status));
+  const corporate=profile.type==='corporate';
+  const save=next=>{try{onSave(next);setFeedback('Փոփոխությունները պահպանվել են։');}catch{setFeedback('Չհաջողվեց պահպանել տվյալները։');}};
+  const navigateTab=id=>{setTab(id);setFeedback('');};
+  const displayName=corporate?profile.organization:fullName(profile);
+  const initial=(displayName||'O').charAt(0).toUpperCase();
+  const currentMonth=new Date();
+  const monthlyTotal=orders.filter(o=>{const d=new Date(o.createdAt);return d.getMonth()===currentMonth.getMonth()&&d.getFullYear()===currentMonth.getFullYear();}).reduce((sum,o)=>sum+o.total,0);
+  return <div className="container ac19 ac19-dashboard">
+    <Breadcrumbs items={[{label:'Իմ էջը'}]}/>
+    <header className="ac19-dashboard-hero"><div className="ac19-identity"><span className="ac19-avatar">{initial}</span><div><span className="ac19-kicker">{corporate?'OfficeStore Business':'Իմ OfficeStore'}</span><h1>{corporate?displayName:'Բարի վերադարձ, '+(profile.firstName||'հաճախորդ')}</h1><p>{corporate?'ՀՎՀՀ՝ '+(profile.taxId||'—')+' · ':''}Ձեր գնումներն ու առաքումները մեկ տեղում</p></div></div><button className="ac19-logout" onClick={onLogout}><Icon name="logout" size={18}/> Դուրս գալ</button></header>
+    <div className="ac19-dashboard-layout">
+      <aside className="ac19-sidebar"><div className="ac19-sidebar-profile"><strong>{displayName||'Իմ հաշիվը'}</strong><small>{profile.email}</small><span className="ac19-chip">{corporate?'Իրավաբանական անձ':'Ֆիզիկական անձ'}</span></div><nav aria-label="Հաշվի բաժիններ">{tabs.map(([id,icon,label])=><button key={id} aria-current={tab===id?'page':undefined} onClick={()=>navigateTab(id)}><Icon name={icon} size={19}/><span>{label}</span>{id==='orders'&&<b>{orders.length}</b>}{id==='favorites'&&<b>{favorites.length}</b>}</button>)}</nav><div className="ac19-sidebar-help"><Icon name="phone" size={18}/><div><strong>Օգնության կարիք ունե՞ք</strong><Link to="/contact">Կապ մեզ հետ</Link></div></div></aside>
+      <div className="ac19-content">
+        {feedback&&<p className="ac19-feedback" role="status">{feedback}</p>}
+        {tab==='overview'&&<>
+          <div className="ac19-overview-title"><div><h2>Հաշվի ամփոփում</h2><p>Ձեր տեղական գործունեությունը</p></div><Link className="ac19-primary" to="/shop">Նոր գնում <Icon name="arrow" size={16}/></Link></div>
+          <div className="ac19-stats">{[['package','Պատվերներ',orders.length,'Այս դիտարկիչում'],['wallet','Այս ամսվա գումար',formatPrice(monthlyTotal),'Փորձնական պատվերներ'],['heart','Նախընտրելիներ',favorites.length,'Պահպանված ապրանքներ']].map(([icon,label,value,desc],i)=><div className={'ac19-stat ac19-stat-'+i} key={label}><span><Icon name={icon} size={23}/></span><small>{label}</small><strong>{value}</strong><p>{desc}</p></div>)}</div>
+          <Panel title="Վերջին պատվերը" action={<button className="ac19-text" onClick={()=>navigateTab('orders')}>Բոլոր պատվերները <Icon name="arrow" size={15}/></button>}>{orders.length?<div className="ac19-order-row"><span className="ac19-icon"><Icon name="package"/></span><div><strong>{orders[0].id}</strong><small>{dateLabel(orders[0].createdAt)}</small></div><strong>{formatPrice(orders[0].total)}</strong></div>:<Empty icon="package" title="Դեռ պատվերներ չկան" text="Ձեր պահպանված պատվերները կհայտնվեն այստեղ։" to="/shop" label="Սկսել գնումները"/>}</Panel>
+          <Water subscriptions={subscriptions} onRefresh={()=>refresh(v=>v+1)}/>
+          <Panel title="Արագ գործողություններ"><div className="ac19-quick">{[['location','Ավելացնել հասցե','addresses'],['heart','Նախընտրելիներ','favorites'],[corporate?'building':'user','Խմբագրել տվյալները','profile']].map(([icon,label,id])=><button key={id} onClick={()=>navigateTab(id)}><Icon name={icon} size={21}/><strong>{label}</strong><Icon name="arrow" size={15}/></button>)}</div></Panel>
+        </>}
+        {tab==='orders'&&<Orders orders={orders}/>}
+        {tab==='water'&&<Water subscriptions={subscriptions} onRefresh={()=>refresh(v=>v+1)}/>}
+        {tab==='favorites'&&<Panel title="Նախընտրելիներ" description="Այս դիտարկիչում պահպանված ապրանքները։">{favorites.length?<div className="ac19-favorites">{favorites.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<Empty icon="heart" title="Դեռ նախընտրելիներ չկան" text="Սեղմեք ապրանքի սրտիկին՝ այստեղ պահպանելու համար։" to="/shop" label="Դիտել ապրանքները"/>}</Panel>}
+        {tab==='addresses'&&<Addresses profile={profile} onSave={save}/>}
+        {tab==='profile'&&<Profile profile={profile} onSave={save}/>}
+        <Notice>Տեղական փորձնական հաշիվ․ իրական պատվերների կարգավիճակները, ամպային համաժամացումը և անվտանգ մուտքը կաշխատեն backend-ի միացումից հետո։</Notice>
       </div>
     </div>
-  );
+  </div>;
+}
+export default function AccountPage(){
+  const [profile,setProfile]=useState(()=>loadDemoSession());
+  const login=p=>{openDemoSession(p);setProfile(p);window.scrollTo(0,0);};
+  const save=p=>{saveStoredProfile(p);openDemoSession(p);setProfile(p);};
+  return profile?<Dashboard profile={profile} onSave={save} onLogout={()=>{closeDemoSession();setProfile(null);window.scrollTo(0,0);}}/>:<Auth onLogin={login}/>;
 }

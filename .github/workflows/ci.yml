@@ -18,5 +18,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Test account data rules
+        run: node --test tests/account.test.mjs
       - name: Build
         run: npm run build

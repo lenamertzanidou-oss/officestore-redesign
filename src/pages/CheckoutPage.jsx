@@ -208,7 +208,7 @@ export default function CheckoutPage() {
 
                 <div className="checkout-subform form-grid address-grid">
                     <label className="span-2"><span>Հասցե *</span><input name="address" defaultValue={savedAddress?.address || ""} required placeholder="Փողոց, շենք, բնակարան/գրասենյակ"/></label>
-                    <label className="span-2"><span>Քաղաք *</span><select name="city" defaultValue={savedAddress?.city || "Երևան"} required><option>Երևան</option><option>Փարաքար</option><option>Աբովյան</option><option>Աշտարակ</option><option>Այլ</option></select></label>
+                    <label className="span-2"><span>Քաղաք *</span><select name="city" defaultValue={savedAddress?.city || "Երևան"} required><option>Երևան</option><option>Փարաքար</option><option>Աբովյան</option><option>Աշտարակ</option><option>Այլ</option>{savedAddress?.city&&!['Երևան','Փարաքար','Աբովյան','Աշտարակ','Այլ'].includes(savedAddress.city)&&<option>{savedAddress.city}</option>}</select></label>
                     <label className="span-2"><span>Առաքման նշումներ</span><textarea name="deliveryNotes" defaultValue={savedAddress?.notes || ""} rows="2" placeholder="Մուտք, հարկ կամ այլ օգտակար նշում"/></label>
                   </div>
               </section>

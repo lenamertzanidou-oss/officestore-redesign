@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Breadcrumbs, PageHero } from '../components/Common';
 import { Icon } from '../components/Icons';
 import { siteAssets } from '../data/siteAssets';
 import { normalizeRecurringPayment, recurringPaymentOptions, recurringPaymentLabel } from '../data/paymentMethods';
 import PageSeo from '../components/PageSeo';
 import { products } from '../data/catalog';
-import { loadStoredProfile } from '../utils/accountProfile';
+import { loadDemoSession, sameAccountContact } from '../utils/accountProfile';
 import {
   buildUpcomingDeliveries,
   createWaterSubscription,
@@ -35,13 +35,20 @@ const formatCalendarMonth = (date) => {
 };
 
 export default function WaterSubscriptionPage(){
-  const storedProfile = useMemo(() => loadStoredProfile(), []);
-  const existingSubscription = useMemo(
-    () => loadWaterSubscriptions().find(item => item.status === 'active') || null,
-    []
-  );
+  const storedProfile = useMemo(() => loadDemoSession(), []);
+  const {search} = useLocation();
+  const existingSubscription = useMemo(() => {
+    const id = new URLSearchParams(search).get('edit');
+    const guestId = sessionStorage.getItem('os-guest-water-subscription');
+    const own = loadWaterSubscriptions().filter(item =>
+      ['active','paused'].includes(item.status) && (storedProfile
+        ? item.customerType === storedProfile.type && sameAccountContact(storedProfile,item.customer)
+        : item.id === guestId)
+    );
+    return id ? own.find(item=>item.id===id) || null : own.find(item=>item.status==='active') || own[0] || null;
+  }, [search,storedProfile]);
   const [currentSubscription,setCurrentSubscription] = useState(existingSubscription);
-  const initialType = existingSubscription?.customerType || (storedProfile?.type === 'corporate' ? 'corporate' : 'personal');
+  const initialType = storedProfile?.type || existingSubscription?.customerType || 'personal';
 
   const [customerType,setCustomerType] = useState(initialType);
   const [quantity,setQuantity] = useState(existingSubscription?.quantity || Math.max(2, waterProduct?.minQty || 2));
@@ -54,7 +61,7 @@ export default function WaterSubscriptionPage(){
     firstName:existingSubscription?.customer?.firstName || storedProfile?.firstName || '',
     lastName:existingSubscription?.customer?.lastName || storedProfile?.lastName || '',
     phone:existingSubscription?.customer?.phone || storedProfile?.phone || '',
-    email:existingSubscription?.customer?.email || storedProfile?.email || '',
+    email:storedProfile?.email || existingSubscription?.customer?.email || '',
   });
   const [organization,setOrganization] = useState({
     name:existingSubscription?.organization?.name || storedProfile?.organization || '',
@@ -67,6 +74,7 @@ export default function WaterSubscriptionPage(){
   const [waterImageFailed,setWaterImageFailed] = useState(false);
   const availablePaymentOptions = recurringPaymentOptions(customerType);
   const changeCustomerType = (type) => {
+    if (storedProfile && type !== storedProfile.type) return;
     setCustomerType(type);
     setPaymentMethod(current => normalizeRecurringPayment(type,current));
   };
@@ -153,9 +161,11 @@ export default function WaterSubscriptionPage(){
       paymentMethod,
     });
 
-    saveWaterSubscription(subscription);
-    setCurrentSubscription(subscription);
-    setSubmitted(subscription);
+    const saved = {...subscription,status:currentSubscription?.status || 'active'};
+    saveWaterSubscription(saved);
+    if (!storedProfile) sessionStorage.setItem('os-guest-water-subscription',saved.id);
+    setCurrentSubscription(saved);
+    setSubmitted(saved);
   };
 
   const pricePerDelivery = (waterProduct?.price || 1800) * quantity;
@@ -247,7 +257,7 @@ export default function WaterSubscriptionPage(){
           {currentSubscription && (
             <div className="water-sub-existing">
               <span><Icon name="refresh" size={16}/></span>
-              <div><strong>Ակտիվ գրաֆիկը բեռնված է</strong><small>Փոփոխությունները պահպանելիս նույն պարբերական առաքման գրաֆիկը կթարմացվի։</small></div>
+              <div><strong>Պահպանված գրաֆիկը բեռնված է</strong><small>Փոփոխությունները պահպանելիս նույն պարբերական առաքման գրաֆիկը կթարմացվի։</small></div>
             </div>
           )}
 
@@ -390,6 +400,7 @@ export default function WaterSubscriptionPage(){
                   <button
                     type="button"
                     className={customerType === 'personal' ? 'is-active' : ''}
+                    disabled={Boolean(storedProfile && storedProfile.type !== 'personal')}
                     onClick={() => changeCustomerType('personal')}
                   >
                     <Icon name="user" size={17}/><span><strong>Ֆիզիկական անձ</strong><small>Կանխիկ կամ առցանց վճարում</small></span>
@@ -397,6 +408,7 @@ export default function WaterSubscriptionPage(){
                   <button
                     type="button"
                     className={customerType === 'corporate' ? 'is-active' : ''}
+                    disabled={Boolean(storedProfile && storedProfile.type !== 'corporate')}
                     onClick={() => changeCustomerType('corporate')}
                   >
                     <Icon name="building" size={17}/><span><strong>Իրավաբանական անձ</strong><small>Միայն բանկային փոխանցում</small></span>
@@ -407,7 +419,7 @@ export default function WaterSubscriptionPage(){
                   <label><span>Անուն *</span><input value={customer.firstName} onChange={e => setCustomer({...customer,firstName:e.target.value})} autoComplete="given-name"/></label>
                   <label><span>Ազգանուն</span><input value={customer.lastName} onChange={e => setCustomer({...customer,lastName:e.target.value})} autoComplete="family-name"/></label>
                   <label><span>Հեռախոս *</span><input type="tel" value={customer.phone} onChange={e => setCustomer({...customer,phone:e.target.value})} placeholder="0XX XX XX XX" autoComplete="tel"/></label>
-                  <label><span>Էլ. հասցե</span><input type="email" value={customer.email} onChange={e => setCustomer({...customer,email:e.target.value})} autoComplete="email"/></label>
+                  <label><span>Էլ. հասցե</span><input type="email" readOnly={Boolean(storedProfile)} value={customer.email} onChange={e => setCustomer({...customer,email:e.target.value})} autoComplete="email"/></label>
                   {customerType === 'corporate' && <>
                     <label><span>Կազմակերպության անվանում *</span><input value={organization.name} onChange={e => setOrganization({...organization,name:e.target.value})}/></label>
                     <label><span>ՀՎՀՀ *</span><input value={organization.taxId} onChange={e => setOrganization({...organization,taxId:e.target.value})}/></label>
@@ -486,7 +498,7 @@ export default function WaterSubscriptionPage(){
 
               <div className="water-sub-summary-note">
                 <Icon name="shield" size={15}/>
-                <span>Գրաֆիկը հնարավոր կլինի փոխել կամ դադարեցնել account-ից՝ backend integration-ից հետո։</span>
+                <span>Գրաֆիկը կարող եք փոխել կամ դադարեցնել ձեր տեղական պրոֆիլից։</span>
               </div>
             </aside>
           </form>

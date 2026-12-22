@@ -71,7 +71,7 @@ npm.cmd run preview
 
 ## Independent backend (development branch)
 
-The storefront remains a prototype. A separate NestJS API and PostgreSQL database foundation now live in `backend/` on `backend-foundation`. See [backend setup](backend/README.md) and [database design](docs/DATABASE.md). The frontend is not yet connected to the API; no real data, authentication or payments are enabled.
+The storefront remains a prototype. A separate NestJS API and PostgreSQL database foundation now live in `backend/` on `backend-foundation`. See [backend setup](backend/README.md) and [database design](docs/DATABASE.md). The account page now uses the development authentication/profile API and PostgreSQL (see [customer accounts](docs/CUSTOMER-AUTH.md)). Catalog, real orders and payments remain disconnected and no production customer data is imported.
 
 ## Important
 

@@ -1,6 +1,6 @@
 # OfficeStore API — development database
 
-The storefront remains independent at http://127.0.0.1:5173. This API runs at port 3001. Node.js 22.12+ on the 22 line or 24+ is required in this phase. The API has no customer-facing CRUD or authentication yet.
+The storefront remains independent at http://127.0.0.1:5173. This API runs at port 3001. Node.js 22.12+ on the 22 line or 24+ is required in this phase. Customer authentication, profile and address APIs are available for local testing; other commercial functions are not implemented.
 
 ## Windows: develop with Docker Desktop and Docker Compose
 
@@ -24,7 +24,7 @@ If Docker is not available, install PostgreSQL 17 locally using the official Pos
 ## Verify the API
 
 - http://127.0.0.1:3001/api/v1/health — HTTP 200 `{"status":"ok","service":"officestore-api"}` checks process liveness only.
-- http://127.0.0.1:3001/api/v1/ready — HTTP 200 `{"status":"ready","database":"ok"}` once the API connects and the initial schema migration is applied. Otherwise HTTP 503 with `not_configured`, `migration_required` or `unavailable`.
+- http://127.0.0.1:3001/api/v1/ready — HTTP 200 `{"status":"ready","database":"ok"}` once the API connects and the both schema migrations are applied. Otherwise HTTP 503 with `not_configured`, `migration_required` or `unavailable`.
 
 The API reads `.env` from the backend working directory; environment variables supplied by the shell take precedence. Defaults: `API_HOST=127.0.0.1`, `API_PORT=3001`, `API_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`. The database is optional for health and required for readiness. Keep services local. Never commit `.env`, actual customer data, or merchant credentials.
 
@@ -32,6 +32,6 @@ The API reads `.env` from the backend working directory; environment variables s
 
 `npm.cmd run db:validate` validates the Prisma model. `npm.cmd test` builds and runs liveness/configuration tests, intentionally without DB connectivity. `npm.cmd run test:db` runs real-PostgreSQL integration tests only against a separate local `officestore_test` database after migrations; it will reject the development or nonlocal database. GitHub Actions starts an isolated PostgreSQL service and runs both test groups. For macOS/Linux use `npm` instead of `npm.cmd`.
 
-Prisma is pinned to stable 7.10.1; npm overrides patch its Effect and mysql2 transitive dependencies in the lockfile. Re-evaluate overrides when upgrading Prisma. Storefront API integration, authentication, real inventory, payment processing and scheduling remain later work.
+Prisma is pinned to stable 7.10.1; npm overrides patch its Effect and mysql2 transitive dependencies in the lockfile. Re-evaluate overrides when upgrading Prisma. Account authentication and profile/address integration are implemented for local testing. Email verification, password recovery, real inventory, order processing, payments and scheduling remain later work. Restart the root Vite dev server after updating; see [customer auth setup](../docs/CUSTOMER-AUTH.md).
 
 See [architecture](../docs/BACKEND-ARCHITECTURE.md) and [database design](../docs/DATABASE.md).

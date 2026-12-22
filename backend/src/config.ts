@@ -3,6 +3,7 @@ export interface ApiConfig {
   port: number;
   corsOrigins: string[];
   databaseUrl?: string;
+  secureCookies?: boolean;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
@@ -30,5 +31,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       throw new Error('DATABASE_URL must be a PostgreSQL connection URL');
     }
   }
-  return { host, port, corsOrigins: [...new Set(corsOrigins)], ...(databaseUrl ? { databaseUrl } : {}) };
+  const secureCookies = env.API_COOKIE_SECURE === 'true' || env.NODE_ENV === 'production';
+  if (env.API_COOKIE_SECURE !== undefined && !['true', 'false'].includes(env.API_COOKIE_SECURE)) throw new Error('API_COOKIE_SECURE must be true or false');
+  if (env.NODE_ENV === 'production' && (!corsOrigins.length || corsOrigins.some(origin => !origin.startsWith('https://')))) throw new Error('Production origins must use HTTPS');
+  return { host, port, ...(secureCookies ? { secureCookies } : {}), corsOrigins: [...new Set(corsOrigins)], ...(databaseUrl ? { databaseUrl } : {}) };
 }

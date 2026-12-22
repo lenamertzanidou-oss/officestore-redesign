@@ -2,18 +2,18 @@
 
 ## Development only
 
-The initial migration and Prisma schema are under `backend/prisma/`. Run `npm run db:migrate` against a new local PostgreSQL database and use `npm run db:status` to confirm. Docker Compose uses local loopback port 5433 and a named volume. The original WordPress store is untouched; no WooCommerce records are imported. The new site still uses demo Frontend state until the API integration phase.
+The initial and customer-auth migrations plus Prisma schema are under `backend/prisma/`. Run `npm run db:migrate` against a new local PostgreSQL database and use `npm run db:status` to confirm. Docker Compose uses local loopback port 5433 and a named volume. The original WordPress store is untouched; no WooCommerce records are imported. The account page now uses the API; the catalog, checkout, wishlist and water features remain prototypes.
 
 ## Data model
 
 | Tables | Purpose |
 | --- | --- |
-| `users`, `user_profiles`, `addresses` | Customer/staff identities, customer types and delivery addresses. Password hash nullable for future import/reset; no auth implemented. |
+| `users`, `user_profiles`, `addresses`, `sessions` | Customer/staff identities, customer types and delivery addresses. Password hash nullable for future import/reset; development authentication and hashed sessions are implemented. |
 | `categories`, `products`, `product_images`, `inventory` | Parent/child categories, unique SKU/slug, pricing, product images, on-hand and reserved stock. Product visibility defaults to inactive. |
 | `orders`, `order_lines`, `payments` | Order and line snapshots, delivery, totals, source/status, payment attempt references. No card details. |
 | `water_subscriptions`, `subscription_days`, `recurring_order_runs` | Monthly water schedule, date rows, customer/payment preferences, generated order tracking and duplicate prevention. |
 
-The schema uses 13 tables, excluding Prisma's own migration history. `*Minor` integer amounts use an internal convention of 100 minor units per 1 AMD. The current storefront renders whole AMD; convert at the service boundary, never trust a browser's totals. Reconfirm tax rounding, fees and amount bounds before production (PostgreSQL integer maximum is 2,147,483,647 minor units). Calendar delivery dates use PostgreSQL `DATE`; timestamps use timezone-aware columns. Compute calendar scheduling in Asia/Yerevan.
+The schema uses 14 tables, excluding Prisma's own migration history. `*Minor` integer amounts use an internal convention of 100 minor units per 1 AMD. The current storefront renders whole AMD; convert at the service boundary, never trust a browser's totals. Reconfirm tax rounding, fees and amount bounds before production (PostgreSQL integer maximum is 2,147,483,647 minor units). Calendar delivery dates use PostgreSQL `DATE`; timestamps use timezone-aware columns. Compute calendar scheduling in Asia/Yerevan.
 
 ## Enforced at database level
 
@@ -21,4 +21,4 @@ Unique normalized email, SKU, slug, order number, idempotency key, provider refe
 
 ## Server rules still required
 
-Database checks are not a complete commerce engine. Implement identity verification, sessions and password reset; ownership/role authorization; input shape validation (including JSON snapshots); product eligibility for recurring water; at least one monthly date; Sunday shift and month-end/collision policy; order line aggregation, stock reservation and transactional order creation, idempotency scoped by actor, permissible state transitions, immutable business history, audit events, payment callback validation and authorized recurring payments. Additional models/migrations will be needed for actual operations (e.g., sessions, audit logs, stock movements, refunds and service requests). Never use demo seed as actual product inventory. Do not expose API to the internet or handle customer information until security, privacy and operational reviews are completed.
+Database checks are not a complete commerce engine. Implement identity verification and password reset; staff authorization and production session hardening; input shape validation (including JSON snapshots); product eligibility for recurring water; at least one monthly date; Sunday shift and month-end/collision policy; order line aggregation, stock reservation and transactional order creation, idempotency scoped by actor, permissible state transitions, immutable business history, audit events, payment callback validation and authorized recurring payments. Additional models/migrations will be needed for actual operations (e.g., verification/recovery tokens, audit logs, stock movements, refunds and service requests). Never use demo seed as actual product inventory. Do not expose API to the internet or handle customer information until security, privacy and operational reviews are completed.

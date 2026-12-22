@@ -22,11 +22,12 @@ export class DatabaseService implements OnModuleDestroy {
       const [schema] = await this.client.$queryRaw<Array<{ migrated: boolean }>>`
         SELECT to_regclass('public._prisma_migrations') IS NOT NULL
           AND to_regclass('public.users') IS NOT NULL
-          AND to_regclass('public.recurring_order_runs') IS NOT NULL AS migrated`;
+          AND to_regclass('public.recurring_order_runs') IS NOT NULL
+          AND to_regclass('public.sessions') IS NOT NULL AS migrated`;
       if (!schema?.migrated) return 'migration_required';
       const [migration] = await this.client.$queryRaw<Array<{ applied: boolean }>>`
-        SELECT EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE migration_name = '202612220001_initial_store'
-          AND finished_at IS NOT NULL AND rolled_back_at IS NULL) AS applied`;
+        SELECT count(DISTINCT migration_name) = 2 AS applied FROM "_prisma_migrations" WHERE migration_name IN ('202612220001_initial_store', '202612220002_customer_auth')
+          AND finished_at IS NOT NULL AND rolled_back_at IS NULL`;
       return migration?.applied ? 'ok' : 'migration_required';
     } catch {
       // Avoid exposing connection strings or database details in public responses.

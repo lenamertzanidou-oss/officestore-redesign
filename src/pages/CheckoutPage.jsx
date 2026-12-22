@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Breadcrumbs, EmptyState, OrderProgress } from '../components/Common';
 import ProductVisual from '../components/ProductVisual';
 import { Icon } from '../components/Icons';
 import { formatPrice } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
-import { saveStoredProfile, loadStoredProfile, loadDemoSession, openDemoSession, saveDemoOrder, accountEmail, profileAddresses } from '../utils/accountProfile';
+import { profileAddresses } from '../utils/accountProfile';
+import { accountApi } from '../utils/accountApi';
 
 import { paymentMethods } from '../data/paymentMethods';
 
@@ -36,15 +37,12 @@ function PaymentMark({ id }) {
 
 export default function CheckoutPage() {
   const { cartLines, subtotal, deliveryFee, total, hasFreeDelivery, clearCart, deliveryDate, deliveryOptions } = useStore();
-  const [profile] = useState(() => loadDemoSession());
-  const [savedAddress] = useState(() => profileAddresses(profile).find(a=>a.id===profile?.defaultAddressId) || profileAddresses(profile)[0]);
+  const [profile,setProfile] = useState(undefined);
+  const savedAddress = profileAddresses(profile).find(a=>a.id===profile?.defaultAddressId) || profileAddresses(profile)[0];
+  useEffect(()=>{const c=new AbortController();accountApi.me(c.signal).then(p=>{if(!c.signal.aborted)setProfile(p);}).catch(()=>{if(!c.signal.aborted)setProfile(null);});return()=>c.abort();},[]);
   const [payment, setPayment] = useState('cash');
   const [ordered, setOrdered] = useState(false);
   const [orderId,setOrderId] = useState('');
-  const [orderSaved,setOrderSaved] = useState(false);
-  const [submitError,setSubmitError] = useState('');
-  const [saveAsAccount, setSaveAsAccount] = useState(false);
-  const [accountCreated, setAccountCreated] = useState(false);
 
   const itemCount = cartLines.reduce((sum, line) => sum + line.quantity, 0);
   const payable = total;
@@ -52,36 +50,16 @@ export default function CheckoutPage() {
 
   const submit = (e) => {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
-
-    setSubmitError('');
-    const email = accountEmail(data.get('email'));
-    let owner = profile && email === accountEmail(profile.email) ? profile : null;
-    if (profile && !owner) {
-      setSubmitError('Հաշվում պատվերը պահպանելու համար օգտագործեք ձեր պրոֆիլի էլ․ հասցեն։');return;
-    }
-    if (saveAsAccount && !profile) {
-      const stored = loadStoredProfile();
-      if (stored?.email) {
-        setSubmitError('Այս դիտարկիչում արդեն կա պրոֆիլ։ Մուտք գործեք «Իմ էջը» բաժնից կամ անջատեք տվյալների պահպանումը։');return;
-      }
-      owner = {type:'personal',firstName:String(data.get('firstName')||'').trim(),lastName:String(data.get('lastName')||'').trim(),phone:String(data.get('phone')||'').trim(),email};
-    }
-    const id = 'OS-'+new Date().getFullYear()+'-'+(globalThis.crypto?.randomUUID?.().slice(0,8) || Date.now().toString(36)).toUpperCase();
-    try {
-      if (owner && !profile) {saveStoredProfile(owner);openDemoSession(owner);setAccountCreated(true);}
-      if (owner) {
-        saveDemoOrder({id,createdAt:new Date().toISOString(),total,deliveryFee,deliveryLabel:selectedDelivery?.label||'',paymentLabel:paymentMethods.find(([key])=>key===payment)?.[1]||'',lines:cartLines.map(line=>({id:line.id,name:line.product.name,price:line.product.price,quantity:line.quantity}))},owner);
-        setOrderSaved(true);
-      }
-    } catch {
-      setSubmitError('Չհաջողվեց պահպանել տեղական պատվերը։ Փորձեք նորից։');return;
-    }
+    // Checkout remains a visual prototype; do not create browser-only accounts
+    // or attach fictional orders to the real authenticated customer.
+    const id = 'OS-DEMO-'+(globalThis.crypto?.randomUUID?.().slice(0,8) || Date.now().toString(36)).toUpperCase();
     setOrderId(id);
     setOrdered(true);
     clearCart();
     window.scrollTo({top:0, behavior:'smooth'});
   };
+
+  if (profile===undefined) return <div className="container checkout-page"><p role="status">Ստուգում ենք հաշվի տվյալները…</p></div>;
 
   if (ordered) {
     return (
@@ -115,23 +93,17 @@ export default function CheckoutPage() {
           </div>
 
           <div className="checkout-confirmation-status">
-            <span><Icon name="phone" defaultValue={profile?.phone || ""} size={16}/></span>
+            <span><Icon name="phone" size={16}/></span>
             <div>
               <strong>Փորձնական ձևակերպում</strong>
               <small>Իրական պատվերների հաստատման համար անհրաժեշտ է backend-ի միացում։</small>
             </div>
           </div>
 
-          {accountCreated && (
-            <div className="checkout-confirmation-account">
-              <Icon name="user" size={16}/>
-              <span>Այս դիտարկիչում պահպանվել է ձեր տեղական պրոֆիլը։</span>
-            </div>
-          )}
 
           <div className="checkout-confirmation-actions">
             <Link className="btn btn-primary" to="/shop">Շարունակել գնումները <Icon name="arrow" size={15}/></Link>
-            {orderSaved && <Link className="btn btn-secondary" to="/account">Իմ էջը</Link>}
+            {profile && <Link className="btn btn-secondary" to="/account">Իմ էջը</Link>}
           </div>
         </section>
       </div>
@@ -173,8 +145,8 @@ export default function CheckoutPage() {
                 <div className="form-grid">
                   <label><span>Անուն *</span><input name="firstName" defaultValue={profile?.firstName || ""} required autoComplete="given-name"/></label>
                   <label><span>Ազգանուն *</span><input name="lastName" defaultValue={profile?.lastName || ""} required autoComplete="family-name"/></label>
-                  <label><span>Հեռախոս *</span><input name="phone" required type="tel" autoComplete="tel" placeholder="0XX XX XX XX"/></label>
-                  <label><span>Էլ․ հասցե <small className="field-optional">ըստ ցանկության</small></span><input name="email" defaultValue={profile?.email || ""} required={saveAsAccount || Boolean(profile)} type="email" autoComplete="email" placeholder="name@example.com"/></label>
+                  <label><span>Հեռախոս *</span><input name="phone" defaultValue={profile?.phone || ""} required type="tel" autoComplete="tel" placeholder="0XX XX XX XX"/></label>
+                  <label><span>Էլ․ հասցե <small className="field-optional">ըստ ցանկության</small></span><input name="email" defaultValue={profile?.email || ""} required={Boolean(profile)} type="email" autoComplete="email" placeholder="name@example.com"/></label>
                 </div>
               </section>
 
@@ -233,27 +205,7 @@ export default function CheckoutPage() {
                 </div>
               </section>
 
-                {!profile && <section className="checkout-save-section">
-                  <label className={`checkout-account-choice ${saveAsAccount ? 'is-active' : ''}`}>
-                  <input
-                    className="checkout-account-choice-input"
-                    type="checkbox"
-                    checked={saveAsAccount}
-                    onChange={e=>setSaveAsAccount(e.target.checked)}
-                  />
-                  <span className="checkout-account-choice-icon"><Icon name="user" size={16}/></span>
-                  <span className="checkout-account-choice-copy">
-                    <span className="checkout-account-choice-title">
-                      <strong>Պահպանել տեղական պրոֆիլը</strong>
-                      <em>Ըստ ցանկության</em>
-                    </span>
-                    <small>Հաջորդ գնումների ժամանակ կոնտակտային տվյալները նորից լրացնելու կարիք չի լինի։</small>
-                  </span>
-                  <span className="checkout-account-choice-check" aria-hidden="true"><Icon name="check" size={13}/></span>
-                </label>
-
-                {saveAsAccount && <p>Տվյալները պահպանվում են միայն այս դիտարկիչում։ Իրական հաշիվ դեռ չի ստեղծվում։</p>}
-                </section>}
+                <p className="checkout-guest-footnote">Սա փորձնական ձևակերպում է։ Պատվերը չի ուղարկվում սերվեր և չի ավելացվում իրական հաշվի պատմությանը։</p>
               </div>
             </div>
 
@@ -296,9 +248,9 @@ export default function CheckoutPage() {
               <div className="summary-divider"/>
               <div className="summary-total"><span>Ընդհանուր</span><strong>{formatPrice(payable)}</strong></div>
 
-              {submitError && <p role="alert" style={{color:"#a33232",padding:10}}>{submitError}</p>}
+
               <button className="btn btn-primary btn-lg full-width checkout-submit">
-                Հաստատել պատվերը
+                Փորձնական պատվեր հաստատել
                 <Icon name="arrow" size={16}/>
               </button>
 
@@ -310,3 +262,4 @@ export default function CheckoutPage() {
     </div>
   );
 }
+

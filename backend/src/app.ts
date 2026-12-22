@@ -3,6 +3,7 @@ import { Controller, DynamicModule, Get, Module, ServiceUnavailableException } f
 import { NestFactory } from '@nestjs/core';
 import { ApiConfig } from './config';
 import { DatabaseService } from './database';
+import { CustomerAuth, AuthController, AccountController } from './auth';
 
 @Controller()
 class HealthController {
@@ -26,8 +27,9 @@ class AppModule {
   static register(config: ApiConfig): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController],
-      providers: [{ provide: DatabaseService, useFactory: () => new DatabaseService(config.databaseUrl) }],
+      controllers: [HealthController, AuthController, AccountController],
+      providers: [{ provide: DatabaseService, useFactory: () => new DatabaseService(config.databaseUrl) },
+        { provide: CustomerAuth, useFactory: (database: DatabaseService) => new CustomerAuth(database, config), inject: [DatabaseService] }],
     };
   }
 }

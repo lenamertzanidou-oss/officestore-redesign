@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { ApiConfig } from './config';
 import { DatabaseService } from './database';
 import { CustomerAuth, AuthController, AccountController } from './auth';
+import { CatalogController, CatalogService } from './catalog';
 
 @Controller()
 class HealthController {
@@ -27,8 +28,9 @@ class AppModule {
   static register(config: ApiConfig): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountController],
+      controllers: [HealthController, AuthController, AccountController, CatalogController],
       providers: [{ provide: DatabaseService, useFactory: () => new DatabaseService(config.databaseUrl) },
+        { provide: CatalogService, useFactory: (database: DatabaseService) => new CatalogService(database), inject: [DatabaseService] },
         { provide: CustomerAuth, useFactory: (database: DatabaseService) => new CustomerAuth(database, config), inject: [DatabaseService] }],
     };
   }

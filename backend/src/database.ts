@@ -18,7 +18,7 @@ export class DatabaseService implements OnModuleDestroy {
     if (!this.client) return 'not_configured';
     try {
       // Liveness is independent of the database. Readiness additionally checks
-      // the initial migration is recorded and the store tables can be reached.
+      // the expected migrations are recorded and the store tables can be reached.
       const [schema] = await this.client.$queryRaw<Array<{ migrated: boolean }>>`
         SELECT to_regclass('public._prisma_migrations') IS NOT NULL
           AND to_regclass('public.users') IS NOT NULL
@@ -26,7 +26,7 @@ export class DatabaseService implements OnModuleDestroy {
           AND to_regclass('public.sessions') IS NOT NULL AS migrated`;
       if (!schema?.migrated) return 'migration_required';
       const [migration] = await this.client.$queryRaw<Array<{ applied: boolean }>>`
-        SELECT count(DISTINCT migration_name) = 2 AS applied FROM "_prisma_migrations" WHERE migration_name IN ('202612220001_initial_store', '202612220002_customer_auth')
+        SELECT count(DISTINCT migration_name) = 3 AS applied FROM "_prisma_migrations" WHERE migration_name IN ('202612220001_initial_store', '202612220002_customer_auth', '202612220003_catalog')
           AND finished_at IS NOT NULL AND rolled_back_at IS NULL`;
       return migration?.applied ? 'ok' : 'migration_required';
     } catch {

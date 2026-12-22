@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { products } from '../data/catalog';
+import { useCatalog } from './CatalogContext';
+import { isPurchasable, reconcileCart } from '../utils/catalogApi';
 import { getDeliveryCalendar, getDeliveryOptions } from '../utils/deliverySchedule';
 
 const StoreContext = createContext(null);
@@ -13,8 +14,9 @@ const readStorage = (key, fallback) => {
 };
 
 export function StoreProvider({ children }) {
-  const [cart, setCart] = useState(() => readStorage('os-cart', []));
-  const [wishlist, setWishlist] = useState(() => readStorage('os-wishlist', []));
+  const {products,status:catalogStatus}=useCatalog();
+  const [cart, setCart] = useState(() => {const saved=readStorage('os-cart', []);return Array.isArray(saved)?saved:[];});
+  const [wishlist, setWishlist] = useState(() => {const saved=readStorage('os-wishlist', []);return Array.isArray(saved)?saved:[];});
   const [toast, setToast] = useState('');
   const [language, setLanguage] = useState('HY');
   const deliveryOptions = useMemo(() => getDeliveryOptions(), []);
@@ -35,22 +37,28 @@ export function StoreProvider({ children }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const addToCart = (product, quantity = 1) => {
-    if (!product || product.stock === 0) return;
-    const qty = Math.max(product.minQty || 1, Number(quantity) || 1);
-    setCart((current) => {
-      const found = current.find((item) => item.id === product.id);
-      if (found) return current.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + qty } : item);
-      return [...current, { id: product.id, quantity: qty }];
-    });
-    setToast(`«${product.name}» ավելացվեց զամբյուղ`);
-  };
+  useEffect(()=>{
+    if(catalogStatus!=='ready')return;
+    const next=reconcileCart(cart,products);
+    if(JSON.stringify(next)!==JSON.stringify(cart)){setCart(next);setToast('Զամբյուղը թարմացվել է ըստ կատալոգի հասանելի քանակների։');}
+  },[catalogStatus,products,cart]);
 
+  const addToCart = (product, quantity = 1) => {
+    const currentProduct=products.find(p=>p.id===product?.id);
+    if(catalogStatus!=='ready'||!isPurchasable(currentProduct)){setToast('Ապրանքը տվյալ պահին հասանելի չէ։');return;}
+    const qty=Math.max(currentProduct.minQty||1,Math.floor(Number(quantity)||1));
+    if((cart.find(item=>item.id===currentProduct.id)?.quantity||0)+qty>currentProduct.stock){setToast('Պահեստում բավարար քանակ չկա։');return;}
+    setCart(current=>{
+      const found=current.find(item=>item.id===currentProduct.id);
+      if(found)return current.map(item=>item.id===currentProduct.id?{...item,quantity:Math.min(currentProduct.stock,item.quantity+qty)}:item);
+      return [...current,{id:currentProduct.id,quantity:Math.min(currentProduct.stock,qty)}];
+    });
+    setToast(`«${currentProduct.name}» ավելացվեց զամբյուղ`);
+  };
   const updateQty = (id, quantity) => {
-    const p = products.find((item) => item.id === id);
-    const min = p?.minQty || 1;
-    if (quantity < min) return;
-    setCart((current) => current.map((item) => item.id === id ? { ...item, quantity } : item));
+    const p=products.find(item=>item.id===id);
+    if(catalogStatus!=='ready'||!isPurchasable(p)||!Number.isInteger(quantity)||quantity<(p.minQty||1)||quantity>p.stock)return;
+    setCart(current=>current.map(item=>item.id===id?{...item,quantity}:item));
   };
 
   const removeFromCart = (id) => setCart((current) => current.filter((item) => item.id !== id));
@@ -64,12 +72,12 @@ export function StoreProvider({ children }) {
     setWishlist((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
   };
 
-  const cartLines = useMemo(() => cart.map((line) => ({ ...line, product: products.find((p) => p.id === line.id) })).filter((x) => x.product), [cart]);
+  const cartLines = useMemo(() => reconcileCart(cart,products).map((line) => ({ ...line, product: products.find((p) => p.id === line.id) })).filter((x) => x.product), [cart,products]);
   const subtotal = useMemo(() => cartLines.reduce((sum, line) => sum + line.product.price * line.quantity, 0), [cartLines]);
   const hasFreeDelivery = cartLines.some((line) => line.product.slug === 'aparan-water-18-9');
   const deliveryFee = cartLines.length === 0 || hasFreeDelivery ? 0 : 600;
   const total = subtotal + deliveryFee;
-  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const itemCount = cartLines.reduce((sum, item) => sum + item.quantity, 0);
 
   const value = {
     cart, cartLines, wishlist, language, setLanguage, toast,
@@ -82,3 +90,4 @@ export function StoreProvider({ children }) {
 }
 
 export const useStore = () => useContext(StoreContext);
+

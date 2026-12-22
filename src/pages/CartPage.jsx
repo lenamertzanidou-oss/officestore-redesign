@@ -40,7 +40,7 @@ export default function CartPage() {
               {cartLines.map(line => (
                 <article className="cart-line" key={line.id}>
                   <Link className="cart-line-image" to={`/product/${line.product.slug}`} aria-label={line.product.name}>
-                    <ProductVisual type={line.product.visual} alt={line.product.name}/>
+                    <ProductVisual type={line.product.visual} image={line.product.images[0]?.url} alt={line.product.name}/>
                   </Link>
 
                   <div className="cart-line-info">
@@ -57,7 +57,7 @@ export default function CartPage() {
                     <span className="cart-line-label">Քանակ</span>
                     <Quantity
                       value={line.quantity}
-                      min={line.product.minQty || 1}
+                      min={line.product.minQty || 1} max={line.product.stock}
                       onChange={(q)=>updateQty(line.id,q)}
                     />
                   </div>
@@ -189,3 +189,4 @@ export default function CartPage() {
     </div>
   );
 }
+

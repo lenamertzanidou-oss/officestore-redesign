@@ -18,27 +18,29 @@ import LegalPage from './pages/LegalPage';
 import DiscountsPage from './pages/DiscountsPage';
 import NotFoundPage from './pages/NotFoundPage';
 import ScrollToTop from './components/ScrollToTop';
+import { CatalogGate } from './context/CatalogContext';
 
 export default function App() {
   return <Layout><ScrollToTop/><Routes>
-    <Route path="/" element={<HomePage/>}/>
-    <Route path="/shop" element={<ShopPage/>}/>
-    <Route path="/category/:slug" element={<CategoryPage/>}/>
-    <Route path="/product/:slug" element={<ProductPage/>}/>
+    <Route path="/" element={<CatalogGate><HomePage/></CatalogGate>}/>
+    <Route path="/shop" element={<CatalogGate><ShopPage/></CatalogGate>}/>
+    <Route path="/category/:slug" element={<CatalogGate><CategoryPage/></CatalogGate>}/>
+    <Route path="/product/:slug" element={<CatalogGate><ProductPage/></CatalogGate>}/>
     <Route path="/services/dispenser-maintenance" element={<ServicePage/>}/>
     <Route path="/about" element={<AboutPage/>}/>
     <Route path="/contact" element={<ContactPage/>}/>
     <Route path="/delivery" element={<DeliveryPage/>}/>
-    <Route path="/water-subscription" element={<WaterSubscriptionPage/>}/>
+    <Route path="/water-subscription" element={<CatalogGate requireWater><WaterSubscriptionPage/></CatalogGate>}/>
     <Route path="/blog" element={<BlogPage/>}/>
     <Route path="/blog/:slug" element={<BlogArticlePage/>}/>
-    <Route path="/cart" element={<CartPage/>}/>
-    <Route path="/checkout" element={<CheckoutPage/>}/>
+    <Route path="/cart" element={<CatalogGate><CartPage/></CatalogGate>}/>
+    <Route path="/checkout" element={<CatalogGate><CheckoutPage/></CatalogGate>}/>
     <Route path="/account" element={<AccountPage/>}/>
-    <Route path="/discounts" element={<DiscountsPage/>}/>
+    <Route path="/discounts" element={<CatalogGate><DiscountsPage/></CatalogGate>}/>
     <Route path="/privacy" element={<LegalPage type="privacy"/>}/>
     <Route path="/terms" element={<LegalPage type="terms"/>}/>
     <Route path="/data-deletion" element={<LegalPage type="deletion"/>}/>
     <Route path="*" element={<NotFoundPage/>}/>
   </Routes></Layout>;
 }
+

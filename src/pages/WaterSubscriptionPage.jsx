@@ -5,7 +5,7 @@ import { Icon } from '../components/Icons';
 import { siteAssets } from '../data/siteAssets';
 import { normalizeRecurringPayment, recurringPaymentOptions, recurringPaymentLabel } from '../data/paymentMethods';
 import PageSeo from '../components/PageSeo';
-import { products } from '../data/catalog';
+import { useCatalog } from '../context/CatalogContext';
 import { loadDemoSession, sameAccountContact } from '../utils/accountProfile';
 import {
   buildUpcomingDeliveries,
@@ -16,7 +16,6 @@ import {
 } from '../utils/waterSubscriptions';
 
 const calendarWeekdays = ['Երկ','Երք','Չրք','Հնգ','Ուրբ','Շբթ','Կիր'];
-const waterProduct = products.find(product => product.slug === 'aparan-water-18-9');
 
 const normalizeNoon = (date) => {
   const next = new Date(date);
@@ -35,6 +34,8 @@ const formatCalendarMonth = (date) => {
 };
 
 export default function WaterSubscriptionPage(){
+  const {products}=useCatalog();
+  const waterProduct=products.find(product=>product.slug==='aparan-water-18-9');
   const storedProfile = useMemo(() => loadDemoSession(), []);
   const {search} = useLocation();
   const existingSubscription = useMemo(() => {
@@ -168,7 +169,7 @@ export default function WaterSubscriptionPage(){
     setSubmitted(saved);
   };
 
-  const pricePerDelivery = (waterProduct?.price || 1800) * quantity;
+  const pricePerDelivery = (waterProduct?.price ?? 0) * quantity;
 
   return <>
     <PageSeo
@@ -292,7 +293,7 @@ export default function WaterSubscriptionPage(){
                     <span>Պարբերական առաքման ապրանք</span>
                     <h3>{waterProduct?.name || 'Ապարան Ջուր 18,9լ'}</h3>
                     <p>18,9 լ ջրի առաքումն անվճար է։ Մինիմալ քանակ՝ 2 տարա։</p>
-                    <strong>{(waterProduct?.price || 1800).toLocaleString('hy-AM')} ֏ / տարա</strong>
+                    <strong>{(waterProduct?.price ?? 0).toLocaleString('hy-AM')} ֏ / տարա</strong>
                   </div>
                   <div className="water-sub-qty">
                     <button type="button" onClick={() => setQuantity(value => Math.max(2,value-1))} aria-label="Պակասեցնել"><Icon name="minus" size={15}/></button>
@@ -476,7 +477,7 @@ export default function WaterSubscriptionPage(){
 
               <div className="water-sub-summary-product">
                 <span><Icon name="droplet" size={18}/></span>
-                <div><small>Ապարան 18,9 լ</small><strong>{quantity} տարա × {(waterProduct?.price || 1800).toLocaleString('hy-AM')} ֏</strong></div>
+                <div><small>Ապարան 18,9 լ</small><strong>{quantity} տարա × {(waterProduct?.price ?? 0).toLocaleString('hy-AM')} ֏</strong></div>
               </div>
 
               <div className="water-sub-summary-row"><span>Մեկ առաքման արժեք</span><strong>{pricePerDelivery.toLocaleString('hy-AM')} ֏</strong></div>
@@ -507,3 +508,4 @@ export default function WaterSubscriptionPage(){
     </main>
   </>;
 }
+

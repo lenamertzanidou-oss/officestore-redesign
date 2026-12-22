@@ -222,7 +222,7 @@ export default function CheckoutPage() {
                 {cartLines.map(line => (
                   <div className="checkout-line" key={line.id}>
                     <div className="checkout-line-visual">
-                      <ProductVisual type={line.product.visual} alt={line.product.name}/>
+                      <ProductVisual type={line.product.visual} image={line.product.images[0]?.url} alt={line.product.name}/>
                       <b>{line.quantity}</b>
                     </div>
                     <div><strong>{line.product.name}</strong><span>{line.product.unit}</span></div>

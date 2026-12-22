@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { categories, products, formatPrice } from '../data/catalog';
+import { formatPrice } from '../data/catalog';
+import { useCatalog } from '../context/CatalogContext';
+import { isPurchasable } from '../utils/catalogApi';
 import ProductCard from '../components/ProductCard';
 import ProductVisual from '../components/ProductVisual';
 import LimitedDealCard from '../components/LimitedDealCard';
@@ -15,7 +17,7 @@ function CategoryCard({ category }) {
   return (
     <Link className="fig-category-card" to={`/category/${category.slug}`}>
       <div className="fig-category-image">
-        <img src={siteAssets.category[category.slug]} alt={category.name} loading="lazy"/>
+        {siteAssets.category[category.slug] ? <img src={siteAssets.category[category.slug]} alt={category.name} loading="lazy"/> : <ProductVisual type={category.slug} alt={category.name}/>}
       </div>
       <div className="fig-category-content">
         <div>
@@ -28,23 +30,19 @@ function CategoryCard({ category }) {
   );
 }
 
-function pad(value) {
-  return String(value).padStart(2, '0');
+function FilterPills({categories, value, onChange}) {
+  return <div className="market-filter-pills">{[{slug:'all',short:'Բոլորը'},...categories].map(c=><button type="button" key={c.slug} className={value===c.slug?'is-active':''} onClick={()=>onChange(c.slug)}>{c.short}</button>)}</div>;
 }
 
 export default function HomePage() {
   const { addToCart } = useStore();
-  const heroProducts = useMemo(() => [products[0], products[10], products[4], products[13], products[6]].filter(Boolean), []);
+  const {categories,products}=useCatalog();
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
-  const [dealSeconds, setDealSeconds] = useState((20 * 24 * 60 * 60) + (17 * 60 * 60) + (29 * 60) + 57);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setDealSeconds((current) => current > 0 ? current - 1 : (20 * 24 * 60 * 60) + (17 * 60 * 60) + (29 * 60) + 57);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const [featuredCategory,setFeaturedCategory]=useState('all');
+  const [weeklyCategory,setWeeklyCategory]=useState('all');
+  const ordered=useMemo(()=>[...products].sort((a,b)=>Number(b.featured)-Number(a.featured)),[products]);
+  const heroProducts=useMemo(()=>ordered.filter(isPurchasable).slice(0,5),[ordered]);
 
   useEffect(() => {
     if (heroPaused || heroProducts.length < 2) return undefined;
@@ -53,14 +51,6 @@ export default function HomePage() {
     }, 4500);
     return () => window.clearInterval(slider);
   }, [heroPaused, heroProducts.length]);
-
-  const dealTime = useMemo(() => {
-    const days = Math.floor(dealSeconds / 86400);
-    const hours = Math.floor((dealSeconds % 86400) / 3600);
-    const minutes = Math.floor((dealSeconds % 3600) / 60);
-    const seconds = dealSeconds % 60;
-    return { days: pad(days), hours: pad(hours), minutes: pad(minutes), seconds: pad(seconds) };
-  }, [dealSeconds]);
 
   const activeHeroProduct = heroProducts[heroSlide] || heroProducts[0];
 
@@ -71,10 +61,10 @@ export default function HomePage() {
   };
 
   const categoryItems = categoryOrder.map((slug) => categories.find((c) => c.slug === slug)).filter(Boolean);
-  const featured = [products[0], products[10], products[4], products[13], products[14], products[6], products[8], products[17]].filter(Boolean);
-  const discounted = [products[12], products[6], products[7], products[14]].filter(Boolean);
-  const weekly = [products[0], products[10], products[4], products[13]].filter(Boolean);
-  const limited = [products[6], products[12]].filter(Boolean);
+  const featured = ordered.filter(p=>featuredCategory==='all'||p.categoryPath.includes(featuredCategory)).slice(0,8);
+  const discounted = ordered.filter(p=>p.oldPrice>p.price).slice(0,4);
+  const weekly = ordered.filter(p=>weeklyCategory==='all'||p.categoryPath.includes(weeklyCategory)).slice(0,4);
+  const limited = discounted.slice(0,2);
 
   return (
     <div className="fig-home">
@@ -117,7 +107,7 @@ export default function HomePage() {
                 </div>
 
                 <Link className="fig-hero-slider-image" to={`/product/${activeHeroProduct.slug}`}>
-                  <ProductVisual type={activeHeroProduct.visual} alt={activeHeroProduct.name}/>
+                  <ProductVisual type={activeHeroProduct.visual} image={activeHeroProduct.images[0]?.url} alt={activeHeroProduct.name}/>
                 </Link>
 
                 <div className="fig-hero-slider-copy">
@@ -129,11 +119,11 @@ export default function HomePage() {
                   <button
                     type="button"
                     className="fig-hero-slider-add"
-                    disabled={activeHeroProduct.stock === 0}
+                    disabled={!isPurchasable(activeHeroProduct)}
                     onClick={() => addToCart(activeHeroProduct, activeHeroProduct.minQty || 1)}
                   >
                     <Icon name="cart" size={15}/>
-                    {activeHeroProduct.stock === 0 ? 'Սպառված է' : 'Ավելացնել զամբյուղ'}
+                    {!isPurchasable(activeHeroProduct) ? 'Սպառված է' : 'Ավելացնել զամբյուղ'}
                   </button>
                 </div>
 
@@ -165,14 +155,8 @@ export default function HomePage() {
       <section className="fig-section fig-deals-section">
         <div className="container">
           <SectionHeading title="Լավագույն առաջարկները ձեզ համար" action="Դիտել բոլորը" actionTo="/shop" />
-          <div className="market-filter-pills">
-            <button className="is-active">Բոլորը</button>
-            <button>Ջուր</button>
-            <button>Սուրճ</button>
-            <button>Գրենական</button>
-            <button>Տնտեսական</button>
-          </div>
-          <div className="product-grid fig-product-grid">{featured.map((p) => <ProductCard key={p.id} product={p}/>)}</div>
+          <FilterPills categories={categoryItems.slice(0,4)} value={featuredCategory} onChange={setFeaturedCategory}/>
+          <div className="product-grid fig-product-grid">{featured.length===0&&<p>Այս կատեգորիայում ապրանք չկա։</p>}{featured.map((p) => <ProductCard key={p.id} product={p}/>)}</div>
         </div>
       </section>
 
@@ -206,13 +190,14 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="fig-section fig-discount-section">
+      {discounted.length>0 && <section className="fig-section fig-discount-section">
         <div className="container">
           <SectionHeading title="Զեղչված ապրանքներ" action="Բոլոր զեղչերը" actionTo="/discounts" />
           <div className="fig-horizontal-grid">{discounted.map((p) => <ProductCard key={p.id} product={p} compact/>)}</div>
         </div>
       </section>
 
+      }
       <section className="fig-section fig-banner-section">
         <div className="container">
           <div className="fig-fresh-banner">
@@ -228,31 +213,27 @@ export default function HomePage() {
 
       <section className="fig-section fig-weekly-section">
         <div className="container">
-          <SectionHeading title="Շաբաթվա ամենաշատ վաճառվողները" action="Դիտել բոլորը" actionTo="/shop" />
-          <div className="market-filter-pills">
-            <button className="is-active">Բոլորը</button>
-            <button>Ջուր</button>
-            <button>Սուրճ</button>
-            <button>Գրենական</button>
-          </div>
-          <div className="product-grid fig-product-grid fig-product-grid-4">{weekly.map((p) => <ProductCard key={p.id} product={p}/>)}</div>
+          <SectionHeading title="Շաբաթվա ընտրանի" action="Դիտել բոլորը" actionTo="/shop" />
+          <FilterPills categories={categoryItems.slice(0,3)} value={weeklyCategory} onChange={setWeeklyCategory}/>
+          <div className="product-grid fig-product-grid fig-product-grid-4">{weekly.length===0&&<p>Այս կատեգորիայում ապրանք չկա։</p>}{weekly.map((p) => <ProductCard key={p.id} product={p}/>)}</div>
         </div>
       </section>
 
-      <section className="fig-section fig-limited-section">
+      {limited.length>0 && <section className="fig-section fig-limited-section">
         <div className="container">
           <div className="limited-deals-heading">
-            <h2>Սահմանափակ առաջարկներ</h2>
+            <h2>Ընտրված զեղչեր</h2>
             <div className="limited-deals-controls">
-              <div className="limited-deals-end">Ավարտին՝ <strong>{dealTime.hours} : {dealTime.minutes} : {dealTime.seconds}</strong></div>
-              <button className="limited-nav limited-nav-prev" aria-label="Նախորդ առաջարկ"><Icon name="chevron" size={17}/></button>
+              
+              
               <Link className="limited-nav limited-nav-next" to="/shop" aria-label="Բոլոր առաջարկները"><Icon name="arrow" size={17}/></Link>
             </div>
           </div>
-          <div className="limited-deals-grid">{limited.map((p) => <LimitedDealCard key={p.id} product={p} time={dealTime}/>)}</div>
+          <div className="limited-deals-grid">{limited.map((p) => <LimitedDealCard key={p.id} product={p}/>)}</div>
         </div>
       </section>
 
+      }
       <section className="fig-section fig-duo-section">
         <div className="container fig-duo-grid">
           <Link to="/category/household" className="fig-duo-card fig-duo-teal">
@@ -270,3 +251,4 @@ export default function HomePage() {
     </div>
   );
 }
+

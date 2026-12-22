@@ -1,3 +1,4 @@
+import { useState } from 'react';
 const VISUAL_META = {
   water: { label: 'Ջուր', kind: 'water' },
   coffee: { label: 'Սուրճ', kind: 'coffee' },
@@ -102,7 +103,9 @@ function CategoryIcon({ kind }) {
   );
 }
 
-export default function ProductVisual({ type = 'stationery', size = 'card', alt = '' }) {
+export default function ProductVisual({ type = 'stationery', size = 'card', alt = '', image }) {
+  const [failed,setFailed]=useState(null);
+  if(image&&failed!==image)return <div className={`product-visual product-visual-${size} product-visual-photo`}><img src={image} alt={alt} loading="lazy" onError={()=>setFailed(image)}/></div>;
   const meta = VISUAL_META[type] || VISUAL_META.stationery;
   const label = alt || `${meta.label} ապրանքի պատկեր`;
 
@@ -125,3 +128,4 @@ export default function ProductVisual({ type = 'stationery', size = 'card', alt 
     </div>
   );
 }
+

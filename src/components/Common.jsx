@@ -48,12 +48,12 @@ export function OrderProgress({ step = 1 }) {
   );
 }
 
-export function Quantity({ value, onChange, min = 1 }) {
+export function Quantity({ value, onChange, min = 1, max = Infinity }) {
   return (
     <div className="quantity" role="group" aria-label="Քանակ">
-      <button onClick={() => onChange(Math.max(min, value - 1))} aria-label="Պակասեցնել"><Icon name="minus" size={15}/></button>
+      <button type="button" disabled={value<=min} onClick={() => onChange(Math.max(min, value - 1))} aria-label="Պակասեցնել"><Icon name="minus" size={15}/></button>
       <span>{value}</span>
-      <button onClick={() => onChange(value + 1)} aria-label="Ավելացնել"><Icon name="plus" size={15}/></button>
+      <button type="button" disabled={value>=max} onClick={() => onChange(Math.min(max,value+1))} aria-label="Ավելացնել"><Icon name="plus" size={15}/></button>
     </div>
   );
 }
@@ -107,3 +107,4 @@ export function PageHero({ eyebrow, title, text, children, variant = 'default', 
     </section>
   );
 }
+

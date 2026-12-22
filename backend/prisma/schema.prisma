@@ -126,6 +126,10 @@ model Category {
   slug      String     @unique
   name      String
   parentId  String?
+  shortName String?
+  icon      String?
+  tone      String?
+  sortOrder Int        @default(0)
   parent    Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
   children  Category[] @relation("CategoryHierarchy")
   products  Product[]
@@ -138,22 +142,32 @@ model Category {
 }
 
 model Product {
-  id            String              @id @default(cuid())
-  sku           String              @unique
-  slug          String              @unique
-  name          String
-  description   String?
-  priceMinor    Int
-  currency      Currency            @default(AMD)
-  isActive      Boolean             @default(false)
-  categoryId    String
-  category      Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  images        ProductImage[]
-  inventory     Inventory?
-  orderLines    OrderLine[]
-  subscriptions WaterSubscription[]
-  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime            @updatedAt @db.Timestamptz(3)
+  id             String              @id @default(cuid())
+  sku            String              @unique
+  slug           String              @unique
+  name           String
+  description    String?
+  priceMinor     Int
+  oldPriceMinor  Int?
+  legacyId       Int?                @unique
+  minQuantity    Int                 @default(1)
+  unitLabel      String?
+  badge          String?
+  visualKey      String              @default("stationery")
+  specifications String[]            @default([])
+  sortOrder      Int                 @default(0)
+  isFeatured     Boolean             @default(false)
+  isDemo         Boolean             @default(false)
+  currency       Currency            @default(AMD)
+  isActive       Boolean             @default(false)
+  categoryId     String
+  category       Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images         ProductImage[]
+  inventory      Inventory?
+  orderLines     OrderLine[]
+  subscriptions  WaterSubscription[]
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(3)
 
   @@index([categoryId, isActive])
   @@map("products")

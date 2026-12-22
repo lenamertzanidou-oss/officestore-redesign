@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { categories, products, subcategories } from '../data/catalog';
+import { useCatalog } from '../context/CatalogContext';
 import ProductCard from '../components/ProductCard';
 import { Breadcrumbs, PageHero } from '../components/Common';
 import { Icon } from '../components/Icons';
@@ -19,38 +19,42 @@ const categoryIcons = {
 const pricePresets = [10000, 25000, 40000, 60000];
 
 export default function ShopPage({ forcedCategory = null }) {
+  const {categories,products,subcategories}=useCatalog();
+  const priceCeiling=Math.max(60000,Math.ceil(Math.max(0,...products.map(p=>p.price))/1000)*1000);
   const [params, setParams] = useSearchParams();
   const initialQ = params.get('q') || '';
   const [query, setQuery] = useState(initialQ);
   const [category, setCategory] = useState(forcedCategory || 'all');
   const [sort, setSort] = useState('featured');
-  const [maxPrice, setMaxPrice] = useState(60000);
+  const [maxPrice, setMaxPrice] = useState(priceCeiling);
+  useEffect(()=>setQuery(params.get('q')||''),[params]);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('hy-AM');
     let result = products.filter((p) => {
-      const matchesCategory = category === 'all' || p.category === category || p.subcategory === category;
+      const matchesCategory = category === 'all' || p.categoryPath.includes(category);
       const matchesPrice = p.price <= maxPrice;
-      const searchable = `${p.name} ${p.description}`.toLocaleLowerCase('hy-AM');
+      const searchable = `${p.name} ${p.sku} ${p.description}`.toLocaleLowerCase('hy-AM');
       const matchesQuery = !q || searchable.includes(q);
       return matchesCategory && matchesPrice && matchesQuery;
     });
 
     if (sort === 'price-asc') result = [...result].sort((a,b) => a.price-b.price);
     if (sort === 'price-desc') result = [...result].sort((a,b) => b.price-a.price);
-    if (sort === 'new') result = [...result].sort((a,b) => (b.badge === 'Նոր') - (a.badge === 'Նոր'));
+    if (sort === 'new') result = [...result].sort((a,b) => b.createdAt.localeCompare(a.createdAt));
+    if (sort === 'featured') result = [...result].sort((a,b)=>Number(b.featured)-Number(a.featured));
     return result;
-  }, [query, category, sort, maxPrice]);
+  }, [query, category, sort, maxPrice, products]);
 
   const baseCategory = forcedCategory || 'all';
-  const activeFilterCount = Number(category !== baseCategory) + Number(maxPrice < 60000);
-  const categoryCount = (slug) => products.filter((p) => p.category === slug).length;
+  const activeFilterCount = Number(category !== baseCategory) + Number(maxPrice < priceCeiling);
+  const categoryCount = (slug) => products.filter(p=>p.categoryPath.includes(slug)).length;
 
   const clear = () => {
     setQuery('');
     setCategory(baseCategory);
-    setMaxPrice(60000);
+    setMaxPrice(priceCeiling);
     setParams({});
   };
 
@@ -71,7 +75,7 @@ export default function ShopPage({ forcedCategory = null }) {
             value={query}
             onChange={e => {
               setQuery(e.target.value);
-              setParams(e.target.value ? {q:e.target.value}:{});
+              setParams(e.target.value ? {q:e.target.value}:{},{replace:true});
             }}
             placeholder="Որոնել կատալոգում…"
           />
@@ -138,7 +142,7 @@ export default function ShopPage({ forcedCategory = null }) {
               </button>
             )}
 
-            {categories.map(c => (
+            {[...categories,...subcategories.filter(c=>c.parent===category || subcategories.some(s=>s.slug===category&&s.parent===c.parent))].map(c => (
               <button
                 className={`filter-category-row ${category === c.slug ? 'is-active' : ''}`}
                 onClick={() => selectCategory(c.slug)}
@@ -158,7 +162,7 @@ export default function ShopPage({ forcedCategory = null }) {
                 <span className="filter-section-icon"><Icon name="tag" size={16}/></span>
                 <strong>Գնի սահմանաչափ</strong>
               </div>
-              {maxPrice < 60000 && <button className="filter-reset-inline" onClick={() => setMaxPrice(60000)}>Մաքրել</button>}
+              {maxPrice < priceCeiling && <button className="filter-reset-inline" onClick={() => setMaxPrice(priceCeiling)}>Մաքրել</button>}
             </div>
 
             <div className="filter-price-value">
@@ -169,28 +173,28 @@ export default function ShopPage({ forcedCategory = null }) {
             <input
               className="price-range"
               type="range"
-              min="500"
-              max="60000"
+              min="0"
+              max={priceCeiling}
               step="500"
               value={maxPrice}
               aria-label="Առավելագույն գին"
               onChange={e => setMaxPrice(Number(e.target.value))}
-              style={{ '--range-progress': `${((maxPrice - 500) / (60000 - 500)) * 100}%` }}
+              style={{ '--range-progress': `${(maxPrice / priceCeiling) * 100}%` }}
             />
 
             <div className="range-labels">
-              <span>500 ֏</span>
-              <span>60,000 ֏</span>
+              <span>0 ֏</span>
+              <span>{priceCeiling.toLocaleString('hy-AM')} ֏</span>
             </div>
 
             <div className="filter-price-presets">
-              {pricePresets.map(price => (
+              {[...pricePresets.slice(0,-1),priceCeiling].map(price => (
                 <button
                   key={price}
                   className={maxPrice === price ? 'is-active' : ''}
                   onClick={() => setMaxPrice(price)}
                 >
-                  {price === 60000 ? 'Բոլորը' : `≤ ${(price / 1000).toFixed(0)}K`}
+                  {price === priceCeiling ? 'Բոլորը' : `≤ ${(price / 1000).toFixed(0)}K`}
                 </button>
               ))}
             </div>
@@ -200,7 +204,7 @@ export default function ShopPage({ forcedCategory = null }) {
             <div className="filter-section-head">
               <div>
                 <span className="filter-section-icon"><Icon name="sparkles" size={16}/></span>
-                <strong>Հաճախ ընտրվող</strong>
+                <strong>Ենթակատեգորիաներ</strong>
               </div>
             </div>
 
@@ -242,3 +246,4 @@ export default function ShopPage({ forcedCategory = null }) {
     </div>
   </>;
 }
+

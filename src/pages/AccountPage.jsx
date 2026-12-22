@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Breadcrumbs } from '../components/Common';
 import { Icon } from '../components/Icons';
 import ProductCard from '../components/ProductCard';
-import { products } from '../data/catalog';
+import { useCatalog } from '../context/CatalogContext';
 import { useStore } from '../context/StoreContext';
 import { accountEmail, profileAddresses } from '../utils/accountProfile';
 import { accountApi, accountErrorMessage } from '../utils/accountApi';
@@ -155,6 +155,7 @@ function Dashboard({profile,onProfileChange,onLogout,onExpired}) {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const {wishlist}=useStore();
+  const {products,status:catalogStatus}=useCatalog();
   const favorites=products.filter(p=>wishlist.includes(p.id));
   const corporate=profile.type==='corporate';
   const run=async action=>{
@@ -181,13 +182,13 @@ function Dashboard({profile,onProfileChange,onLogout,onExpired}) {
         {busy&&<p role="status" className="ac19-lead">Խնդրում ենք սպասել…</p>}
         {tab==='overview'&&<>
           <div className="ac19-overview-title"><div><h2>Հաշվի ամփոփում</h2><p>Ձեր հաշիվն ու պահպանված տվյալները</p></div><Link className="ac19-primary" to="/shop">Նոր գնում <Icon name="arrow" size={16}/></Link></div>
-          <div className="ac19-stats">{[['package','Պատվերներ','—','Դեռ չի միացվել'],['location','Առաքման հասցեներ',profileAddresses(profile).length,'Պահպանված հասցեներ'],['heart','Նախընտրելիներ',favorites.length,'Այս դիտարկիչում']].map(([icon,label,value,desc],i)=><div className={'ac19-stat ac19-stat-'+i} key={label}><span><Icon name={icon} size={23}/></span><small>{label}</small><strong>{value}</strong><p>{desc}</p></div>)}</div>
+          <div className="ac19-stats">{[['package','Պատվերներ','—','Դեռ չի միացվել'],['location','Առաքման հասցեներ',profileAddresses(profile).length,'Պահպանված հասցեներ'],['heart','Նախընտրելիներ',catalogStatus==='ready'?favorites.length:'—','Այս դիտարկիչում']].map(([icon,label,value,desc],i)=><div className={'ac19-stat ac19-stat-'+i} key={label}><span><Icon name={icon} size={23}/></span><small>{label}</small><strong>{value}</strong><p>{desc}</p></div>)}</div>
           <Orders/><Water/>
           <Panel title="Արագ գործողություններ"><div className="ac19-quick">{[['location','Ավելացնել հասցե','addresses'],['heart','Նախընտրելիներ','favorites'],[corporate?'building':'user','Խմբագրել տվյալները','profile']].map(([icon,label,id])=><button key={id} onClick={()=>navigateTab(id)}><Icon name={icon} size={21}/><strong>{label}</strong><Icon name="arrow" size={15}/></button>)}</div></Panel>
         </>}
         {tab==='orders'&&<Orders/>}
         {tab==='water'&&<Water/>}
-        {tab==='favorites'&&<Panel title="Նախընտրելիներ" description="Այս դիտարկիչում պահպանված ապրանքները։">{favorites.length?<div className="ac19-favorites">{favorites.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<Empty icon="heart" title="Դեռ նախընտրելիներ չկան" text="Սեղմեք ապրանքի սրտիկին՝ այստեղ պահպանելու համար։" to="/shop" label="Դիտել ապրանքները"/>}</Panel>}
+        {tab==='favorites'&&<Panel title="Նախընտրելիներ" description="Այս դիտարկիչում պահպանված ապրանքները։">{catalogStatus!=='ready'?<p role="status">Կատալոգը դեռ հասանելի չէ։</p>:favorites.length?<div className="ac19-favorites">{favorites.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<Empty icon="heart" title="Դեռ նախընտրելիներ չկան" text="Սեղմեք ապրանքի սրտիկին՝ այստեղ պահպանելու համար։" to="/shop" label="Դիտել ապրանքները"/>}</Panel>}
         {tab==='addresses'&&<Addresses profile={profile} busy={busy} onAction={run}/>}
         {tab==='profile'&&<Profile profile={profile} busy={busy} onAction={run}/>}
         <Notice>Տվյալները պահպանվում են սերվերում։ Օգտագործեք միայն փորձնական հաշիվ․ էլ․ հասցեի հաստատումը և առևտրային գործառույթները դեռ միացված չեն։</Notice>

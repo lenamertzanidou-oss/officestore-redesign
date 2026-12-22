@@ -1,17 +1,19 @@
 import { useParams, Link } from 'react-router-dom';
-import { categories, products, subcategories } from '../data/catalog';
+import { useCatalog } from '../context/CatalogContext';
 import ProductCard from '../components/ProductCard';
 import { Breadcrumbs, EmptyState, PageHero } from '../components/Common';
 import { Icon } from '../components/Icons';
 
 export default function CategoryPage() {
   const { slug } = useParams();
+  const {categories,products,subcategories}=useCatalog();
   const main = categories.find(c => c.slug === slug);
   const sub = subcategories.find(s => s.slug === slug);
   const title = main?.name || sub?.name || 'Կատեգորիա';
+  if(!main&&!sub)return <div className="container"><EmptyState title="Կատեգորիան չի գտնվել" text="Դիտեք հասանելի կատեգորիաները խանութում։"/></div>;
   const parent = sub ? categories.find(c => c.slug === sub.parent) : main;
-  const list = products.filter(p => p.category === slug || p.subcategory === slug || (main && p.category === main.slug));
-  const childCats = subcategories.filter(s => s.parent === (main?.slug || sub?.parent));
+  const list = products.filter(p=>p.categoryPath.includes(slug));
+  const childCats = subcategories.filter(s=>s.parent===slug || (sub&&s.parent===sub.parent));
 
   return <>
     <PageHero
@@ -46,7 +48,7 @@ export default function CategoryPage() {
         ? <div className="product-grid product-grid-shop">{list.map(p => <ProductCard key={p.id} product={p}/>)}</div>
         : <EmptyState title="Այս կատեգորիան դեռ դատարկ է" text="Փորձեք դիտել մյուս կատեգորիաները կամ վերադառնալ ամբողջ կատալոգին։"/>}
 
-      {slug === 'water' && (
+      {slug === 'water' && products.some(p=>p.slug==='aparan-water-18-9') && (
         <div className="category-callout">
           <div className="callout-icon"><Icon name="truck" size={28}/></div>
           <div><strong>Անվճար առաքման պայման</strong><p>18,9 լ Ապարան ջուրը զամբյուղում ունենալու դեպքում առաքման արժեքը ավտոմատ դառնում է 0 ֏։</p></div>
@@ -56,3 +58,4 @@ export default function CategoryPage() {
     </div>
   </>;
 }
+

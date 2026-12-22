@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Icon } from './Icons';
-import { categories, products } from '../data/catalog';
+import { useCatalog } from '../context/CatalogContext';
 import { useStore } from '../context/StoreContext';
 import { siteAssets } from '../data/siteAssets';
 import { brandLogo } from '../data/brand';
@@ -33,13 +33,14 @@ export default function Layout({ children }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
+  const {categories,products,mode,status}=useCatalog();
   const { itemCount, language, setLanguage, toast } = useStore();
 
   const suggestions = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('hy-AM');
     if (!q) return [];
-    return products.filter((p) => `${p.name} ${p.description}`.toLocaleLowerCase('hy-AM').includes(q)).slice(0, 6);
-  }, [search]);
+    return products.filter((p) => `${p.name} ${p.sku} ${p.description} ${p.categoryPath.join(" ")}`.toLocaleLowerCase('hy-AM').includes(q)).slice(0, 6);
+  }, [search,products]);
 
   const submitSearch = (e) => {
     e.preventDefault();
@@ -99,7 +100,7 @@ export default function Layout({ children }) {
         </div>
       </header>
 
-      <main id="main">{children}</main>
+      <main id="main">{status==='ready'&&mode==='demo'&&<div className="catalog-demo-note" role="note">Փորձնական կատալոգ․ գները և պահեստի քանակները նախատեսված են մշակման համար։</div>}{children}</main>
 
       <footer className="site-footer market-footer">
         <div className="footer-trust-wrap">
@@ -235,3 +236,4 @@ export default function Layout({ children }) {
     </div>
   );
 }
+

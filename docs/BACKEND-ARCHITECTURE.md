@@ -6,16 +6,16 @@ This branch begins a new independent application. The existing WordPress/WooComm
 
 ## Components
 
-- `backend/`: NestJS + TypeScript REST API, `/api/v1`, local port 3001. Initially only process health; no database or live data yet.
+- `backend/`: NestJS + TypeScript REST API, `/api/v1`, local port 3001. Process health and database readiness endpoints; initial PostgreSQL schema, no real customer data or business CRUD yet.
 - Existing storefront: React/Vite. Incrementally replace demo data through typed API adapters; retain the approved design. Evaluate Next.js storefront migration separately after the data/API contract is stable, to avoid unnecessary rework.
-- PostgreSQL with Prisma: versioned migrations and constraints; no browser-only authoritative storage. First design the identity, catalog, inventory, orders and delivery schema.
+- PostgreSQL with Prisma: versioned migrations and constraints; no browser-only authoritative storage. The first migration defines identity, catalog, inventory, orders, payments and recurring-delivery tables. See DATABASE.md.
 - Admin: authenticated staff application; catalog, inventory, orders, customers, recurring water and service requests, with explicit roles and audit logs. Build after the corresponding API modules.
 - Durable jobs: recurring orders and notifications, with retry/idempotency; introduce Redis/BullMQ when needed. Image/object storage and payment provider adapters come later.
 
 ## Implementation sequence
 
-1. API scaffold, versioned routes, config checks, CI (this change).
-2. PostgreSQL development instance, schema/migrations, seed with fictional data, readiness check including database connectivity.
+1. API scaffold, versioned routes, config checks, CI (complete).
+2. PostgreSQL development instance, schema/migrations, seed with fictional data, readiness check including database connectivity (implemented; run local setup).
 3. Identity/session/password recovery, customer profiles and addresses. Separate staff permissions, server-side authorization for each resource, validation and request limits.
 4. Catalog, SKU/stock, images, categories, search; store money in integer minor units and derive order totals on the server. Confirm AMD rounding, taxes and delivery rules before launch.
 5. Checkout and immutable order snapshots, inventory reservation transaction, fulfillment/status transitions, idempotent order creation. Address delivery only (no pickup).
@@ -27,7 +27,7 @@ This branch begins a new independent application. The existing WordPress/WooComm
 ## API foundation acceptance criteria
 
 - Frontend command remains unchanged.
-- Local API returns HTTP 200 for `GET /api/v1/health` and identifies the service. This is liveness only, not database readiness.
+- Local API returns HTTP 200 for `GET /api/v1/health` and identifies the service. This is liveness only, not database readiness. `GET /api/v1/ready` verifies the database connection and initial migration.
 - Unknown routes return 404. Exact local origins are allowlisted; CORS is not authentication.
 - API build and automated tests run independently of the storefront. No secret or actual customer data is committed.
 

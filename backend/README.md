@@ -1,17 +1,37 @@
-# OfficeStore API (development foundation)
+# OfficeStore API — development database
 
-Run these from the repository root in a second terminal, leaving the Vite terminal running:
+The storefront remains independent at http://127.0.0.1:5173. This API runs at port 3001. Node.js 22.12+ on the 22 line or 24+ is required in this phase. The API has no customer-facing CRUD or authentication yet.
+
+## Windows: develop with Docker Desktop and Docker Compose
+
+From the repository root, open a new PowerShell terminal. Leave the Vite terminal running. Stop a previous API with Ctrl+C before starting the new version on port 3001.
 
 ```powershell
 cd backend
 npm.cmd ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d --wait
+npm.cmd run db:migrate
+npm.cmd run db:status
+npm.cmd run db:seed
 npm.cmd run dev
 ```
 
-Open http://127.0.0.1:3001/api/v1/health. You should see `{"status":"ok","service":"officestore-api"}`. This checks that the API process is running; database, auth and all business functionality are not implemented yet. The storefront remains at http://127.0.0.1:5173 and is not connected to this API yet.
+The sample `.env` and Compose service create a **local development** PostgreSQL 17 database `officestore_dev` on 127.0.0.1:5433 with a named volume. The seed adds one inactive fictional category and product, no user or order data, and can run repeatedly. `docker compose stop` stops the database while preserving the volume. Do not use `docker compose down -v` unless you explicitly want to delete the local database volume. Never use example passwords or this configuration for production.
 
-With Node.js 22 or newer, run `npm.cmd test` to compile and run tests; `npm.cmd run build` and `npm.cmd start` to run the compiled app. On macOS/Linux use `npm` in place of `npm.cmd`. `dev` builds once and starts the server; restart after code changes.
+If Docker is not available, install PostgreSQL 17 locally using the official PostgreSQL installer, create a local user and database `officestore_dev` owned by that user, and set `DATABASE_URL` in `backend/.env` to the actual local connection string (often port 5432 rather than 5433). Then run the same npm commands without the Docker command. Do not change configuration on an existing production database.
 
-Optional process environment variables: `API_HOST` (default `127.0.0.1`), `API_PORT` (default `3001`), and `API_CORS_ORIGINS` (default `http://localhost:5173,http://127.0.0.1:5173`; comma-separated exact origins, no wildcard). No `.env` file is loaded automatically in this phase. Keep the API local until a production readiness review.
+## Verify the API
 
-See [architecture and implementation sequence](../docs/BACKEND-ARCHITECTURE.md).
+- http://127.0.0.1:3001/api/v1/health — HTTP 200 `{"status":"ok","service":"officestore-api"}` checks process liveness only.
+- http://127.0.0.1:3001/api/v1/ready — HTTP 200 `{"status":"ready","database":"ok"}` once the API connects and the initial schema migration is applied. Otherwise HTTP 503 with `not_configured`, `migration_required` or `unavailable`.
+
+The API reads `.env` from the backend working directory; environment variables supplied by the shell take precedence. Defaults: `API_HOST=127.0.0.1`, `API_PORT=3001`, `API_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`. The database is optional for health and required for readiness. Keep services local. Never commit `.env`, actual customer data, or merchant credentials.
+
+## Checks
+
+`npm.cmd run db:validate` validates the Prisma model. `npm.cmd test` builds and runs liveness/configuration tests, intentionally without DB connectivity. `npm.cmd run test:db` runs real-PostgreSQL integration tests only against a separate local `officestore_test` database after migrations; it will reject the development or nonlocal database. GitHub Actions starts an isolated PostgreSQL service and runs both test groups. For macOS/Linux use `npm` instead of `npm.cmd`.
+
+Prisma is pinned to stable 7.10.1; npm overrides patch its Effect and mysql2 transitive dependencies in the lockfile. Re-evaluate overrides when upgrading Prisma. Storefront API integration, authentication, real inventory, payment processing and scheduling remain later work.
+
+See [architecture](../docs/BACKEND-ARCHITECTURE.md) and [database design](../docs/DATABASE.md).

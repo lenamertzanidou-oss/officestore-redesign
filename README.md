@@ -69,8 +69,12 @@ npm.cmd run preview
 - Build-time blog SEO snapshots plus generated `sitemap.xml` and `robots.txt`
 - SPA fallback configs for Apache, Netlify and Vercel
 
+## Independent backend (development branch)
+
+The storefront remains a prototype. A separate NestJS API and PostgreSQL database foundation now live in `backend/` on `backend-foundation`. See [backend setup](backend/README.md) and [database design](docs/DATABASE.md). The frontend is not yet connected to the API; no real data, authentication or payments are enabled.
+
 ## Important
 
 This is a **front-end prototype**. Real payments, inventory, authentication, WordPress/WooCommerce data, order submission, email/SMS, and service booking require API/backend integration.
 
-Product photos are represented by lightweight generated visual placeholders so the project is self-contained. Replace `ProductVisual` with real WooCommerce image URLs/API data when integrating.
+Product photos are represented by lightweight generated visual placeholders so the project is self-contained. Replace `ProductVisual` with product images from the independent backend after authorized WooCommerce data migration.

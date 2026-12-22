@@ -1,0 +1,290 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum CustomerType {
+  PERSONAL
+  CORPORATE
+}
+
+enum Currency {
+  AMD
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum OrderSource {
+  STOREFRONT
+  RECURRING_WATER
+  ADMIN
+  IMPORT
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  IDRAM
+  TELCELL
+  BANK_TRANSFER
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+enum RecurringRunStatus {
+  PENDING
+  ORDERED
+  SKIPPED
+  FAILED
+}
+
+model User {
+  id            String              @id @default(cuid())
+  email         String              @unique
+  passwordHash  String?
+  role          UserRole            @default(CUSTOMER)
+  isActive      Boolean             @default(true)
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(3)
+  profile       UserProfile?
+  addresses     Address[]
+  orders        Order[]
+  subscriptions WaterSubscription[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  userId           String       @id
+  customerType     CustomerType @default(PERSONAL)
+  firstName        String
+  lastName         String
+  phone            String?
+  organizationName String?
+  taxId            String?
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@map("user_profiles")
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  label      String?
+  city       String
+  street     String
+  details    String?
+  postalCode String?
+  country    String   @default("AM") @db.Char(2)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  slug      String     @unique
+  name      String
+  parentId  String?
+  parent    Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Category[] @relation("CategoryHierarchy")
+  products  Product[]
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Product {
+  id            String              @id @default(cuid())
+  sku           String              @unique
+  slug          String              @unique
+  name          String
+  description   String?
+  priceMinor    Int
+  currency      Currency            @default(AMD)
+  isActive      Boolean             @default(false)
+  categoryId    String
+  category      Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images        ProductImage[]
+  inventory     Inventory?
+  orderLines    OrderLine[]
+  subscriptions WaterSubscription[]
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@index([categoryId, isActive])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  url       String
+  alt       String?
+  position  Int     @default(0)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, position])
+  @@map("product_images")
+}
+
+model Inventory {
+  productId String   @id
+  onHand    Int      @default(0)
+  reserved  Int      @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("inventory")
+}
+
+model Order {
+  id              String             @id @default(cuid())
+  orderNumber     String             @unique
+  customerId      String?
+  customer        User?              @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerType    CustomerType
+  contactSnapshot Json
+  deliveryAddress Json
+  deliveryDate    DateTime?          @db.Date
+  status          OrderStatus        @default(PENDING)
+  source          OrderSource        @default(STOREFRONT)
+  paymentMethod   PaymentMethod
+  currency        Currency           @default(AMD)
+  subtotalMinor   Int
+  discountMinor   Int                @default(0)
+  deliveryMinor   Int                @default(0)
+  taxMinor        Int                @default(0)
+  totalMinor      Int
+  idempotencyKey  String?            @unique
+  lines           OrderLine[]
+  payments        Payment[]
+  recurringRun    RecurringOrderRun?
+  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
+
+  @@index([customerId, createdAt])
+  @@index([status, deliveryDate])
+  @@map("orders")
+}
+
+model OrderLine {
+  id             String   @id @default(cuid())
+  orderId        String
+  productId      String?
+  skuSnapshot    String
+  nameSnapshot   String
+  quantity       Int
+  unitPriceMinor Int
+  lineTotalMinor Int
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_lines")
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String
+  method            PaymentMethod
+  status            PaymentStatus @default(PENDING)
+  amountMinor       Int
+  currency          Currency      @default(AMD)
+  provider          String?
+  externalReference String?
+  order             Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@unique([provider, externalReference])
+  @@index([orderId])
+  @@map("payments")
+}
+
+model WaterSubscription {
+  id               String              @id @default(cuid())
+  customerId       String?
+  customer         User?               @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  productId        String
+  product          Product             @relation(fields: [productId], references: [id], onDelete: Restrict)
+  customerType     CustomerType
+  contactSnapshot  Json
+  deliveryAddress  Json
+  quantity         Int
+  paymentMethod    PaymentMethod
+  status           SubscriptionStatus  @default(ACTIVE)
+  nextDeliveryDate DateTime?           @db.Date
+  days             SubscriptionDay[]
+  runs             RecurringOrderRun[]
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@index([customerId])
+  @@index([status, nextDeliveryDate])
+  @@map("water_subscriptions")
+}
+
+model SubscriptionDay {
+  subscriptionId String
+  monthDay       Int
+  subscription   WaterSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@id([subscriptionId, monthDay])
+  @@map("subscription_days")
+}
+
+model RecurringOrderRun {
+  id             String             @id @default(cuid())
+  subscriptionId String
+  deliveryDate   DateTime           @db.Date
+  orderId        String?            @unique
+  status         RecurringRunStatus @default(PENDING)
+  subscription   WaterSubscription  @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  order          Order?             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @db.Timestamptz(3)
+
+  @@unique([subscriptionId, deliveryDate])
+  @@index([status, deliveryDate])
+  @@map("recurring_order_runs")
+}

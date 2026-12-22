@@ -11,6 +11,8 @@ test('local defaults and configuration validation', () => {
   for (const port of ['0', '65536', 'abc', '1.5', ' 3001']) {
     assert.throws(() => readConfig({ API_PORT: port }), /API_PORT/);
   }
+  assert.throws(() => readConfig({ DATABASE_URL: 'not-a-url' }), /DATABASE_URL/);
+  assert.throws(() => readConfig({ DATABASE_URL: 'https://example.com/db' }), /DATABASE_URL/);
   for (const origin of ['*', 'https://example.com/path', 'ftp://example.com']) {
     assert.throws(() => readConfig({ API_CORS_ORIGINS: origin }));
   }
@@ -30,6 +32,9 @@ test('health endpoint, missing route, and CORS allowlist', async () => {
     const unlisted = await fetch(`${base}/api/v1/health`, { headers: { Origin: 'https://example.com' } });
     assert.equal(unlisted.headers.get('access-control-allow-origin'), null);
     assert.equal((await fetch(`${base}/api/v1/unknown`)).status, 404);
+    const readiness = await fetch(`${base}/api/v1/ready`);
+    assert.equal(readiness.status, 503);
+    assert.deepEqual(await readiness.json(), { status: 'not_ready', database: 'not_configured' });
   } finally {
     await app.close();
   }

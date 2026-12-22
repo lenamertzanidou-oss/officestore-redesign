@@ -2,6 +2,7 @@ export interface ApiConfig {
   host: string;
   port: number;
   corsOrigins: string[];
+  databaseUrl?: string;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
@@ -20,5 +21,14 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       throw new Error('API_CORS_ORIGINS must contain exact HTTP(S) origins');
     }
   }
-  return { host, port, corsOrigins: [...new Set(corsOrigins)] };
+  const databaseUrl = env.DATABASE_URL?.trim();
+  if (databaseUrl) {
+    let parsed: URL;
+    try { parsed = new URL(databaseUrl); }
+    catch { throw new Error('DATABASE_URL must be a PostgreSQL connection URL'); }
+    if (!['postgresql:', 'postgres:'].includes(parsed.protocol) || !parsed.hostname || parsed.pathname.length < 2) {
+      throw new Error('DATABASE_URL must be a PostgreSQL connection URL');
+    }
+  }
+  return { host, port, corsOrigins: [...new Set(corsOrigins)], ...(databaseUrl ? { databaseUrl } : {}) };
 }

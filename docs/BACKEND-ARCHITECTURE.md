@@ -1,0 +1,36 @@
+# OfficeStore.am independent platform — architecture baseline
+
+## Scope and isolation
+
+This branch begins a new independent application. The existing WordPress/WooCommerce site remains live. The current React/Vite storefront is preserved at the repository root and continues to use port 5173. Do not connect live customer records or payments to this development environment. Do not point DNS to it.
+
+## Components
+
+- `backend/`: NestJS + TypeScript REST API, `/api/v1`, local port 3001. Initially only process health; no database or live data yet.
+- Existing storefront: React/Vite. Incrementally replace demo data through typed API adapters; retain the approved design. Evaluate Next.js storefront migration separately after the data/API contract is stable, to avoid unnecessary rework.
+- PostgreSQL with Prisma: versioned migrations and constraints; no browser-only authoritative storage. First design the identity, catalog, inventory, orders and delivery schema.
+- Admin: authenticated staff application; catalog, inventory, orders, customers, recurring water and service requests, with explicit roles and audit logs. Build after the corresponding API modules.
+- Durable jobs: recurring orders and notifications, with retry/idempotency; introduce Redis/BullMQ when needed. Image/object storage and payment provider adapters come later.
+
+## Implementation sequence
+
+1. API scaffold, versioned routes, config checks, CI (this change).
+2. PostgreSQL development instance, schema/migrations, seed with fictional data, readiness check including database connectivity.
+3. Identity/session/password recovery, customer profiles and addresses. Separate staff permissions, server-side authorization for each resource, validation and request limits.
+4. Catalog, SKU/stock, images, categories, search; store money in integer minor units and derive order totals on the server. Confirm AMD rounding, taxes and delivery rules before launch.
+5. Checkout and immutable order snapshots, inventory reservation transaction, fulfillment/status transitions, idempotent order creation. Address delivery only (no pickup).
+6. Admin panel and staff audit events. Customer access must be scoped to their own resources.
+7. Recurring water: minimum 2, free delivery, monthly dates, Sunday moves to Monday, personal cash/card/Idram/TelCell; corporate bank transfer only. See WATER-SUBSCRIPTIONS-BACKEND.md. Use Asia/Yerevan calendar and unique occurrence/order keys; confirm end-of-month and shifted-date collision behavior.
+8. Payment integrations: server-validated provider callbacks, idempotency and reconciliation; no card details stored by OfficeStore. Do not charge recurring orders without provider support and customer authorization. Confirm actual providers and contracts.
+9. Service requests, notifications, SEO and performance testing, backups and restore rehearsal, staging, WooCommerce data export/import and URL redirect mapping. Final delta import and DNS cutover only after approval, with rollback plan. Keep old site available privately until migration is verified.
+
+## API foundation acceptance criteria
+
+- Frontend command remains unchanged.
+- Local API returns HTTP 200 for `GET /api/v1/health` and identifies the service. This is liveness only, not database readiness.
+- Unknown routes return 404. Exact local origins are allowlisted; CORS is not authentication.
+- API build and automated tests run independently of the storefront. No secret or actual customer data is committed.
+
+## Decisions pending confirmation
+
+Hosting and DNS access; operational stock and order status workflows; payment provider merchant accounts; tax, discounts and delivery calculation rules; retention/consent policy; data import scope, password-reset migration and URL mappings. Choose production infrastructure and security design before onboarding real users. Do not publish this scaffold as a production service.

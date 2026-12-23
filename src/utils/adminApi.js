@@ -18,10 +18,10 @@ export const adminApi={
 };
 export function adminError(err){
   return ({
-    INVALID_CREDENTIALS:'Էլ․ հասցեն կամ ադմինի գաղտնաբառը սխալ է։',INVALID_SESSION:'Մուտքի ժամկետն ավարտվել է։',INVALID_INPUT:'Ստուգեք պարտադիր դաշտերը, գինը, քանակը և հղումները։',
-    STALE_EDIT:'Տվյալները փոխվել են։ Փակեք խմբագրումը, թարմացրեք ցուցակը և փորձեք կրկին։',STOCK_BELOW_RESERVED:'Պահեստի քանակը չի կարող պակաս լինել ամրագրված քանակից։',
-    DUPLICATE_CODE:'Այս SKU-ն կամ URL անվանումն արդեն օգտագործվում է։',CATEGORY_UNAVAILABLE:'Ընտրված կատեգորիան հասանելի չէ։',IMMUTABLE_PRODUCT_CODE:'SKU-ն և URL անվանումը չեն կարող փոխվել։',
-    ORDER_TRANSITION_REJECTED:'Այս գործողությունը տվյալ կարգավիճակում հասանելի չէ։',ORDER_STOCK_CONFLICT:'Պահեստի ամրագրումը չի համապատասխանում պատվերին։',ORDER_NOT_MANAGEABLE:'Այս պատվերը տվյալ փուլում հնարավոր չէ կառավարել։',
-    TRY_LATER:'Չափազանց շատ փորձեր։ Սպասեք և փորձեք նորից։',ADMIN_RETRY:'Սերվերը զբաղված է։ Փորձեք նորից։',ORIGIN_REJECTED:'Հարցումը մերժվեց։ Թարմացրեք էջը։',
-  })[err?.code]||'Չհաջողվեց կապվել սերվերի հետ։ Ստուգեք Backend-ը և փորձեք նորից։';
+    INVALID_CREDENTIALS:'Incorrect administrator email or password. Use your separate admin account, not your customer account.',INVALID_SESSION:'Your session has expired. Please sign in again.',INVALID_INPUT:'Check the required fields, prices, quantities and links.',
+    STALE_EDIT:'The data has changed. Close the editor, refresh the list and try again.',STOCK_BELOW_RESERVED:'Stock on hand cannot be lower than reserved stock.',
+    DUPLICATE_CODE:'This SKU or URL slug is already in use.',CATEGORY_UNAVAILABLE:'The selected category is unavailable.',IMMUTABLE_PRODUCT_CODE:'The SKU and URL slug cannot be changed.',
+    ORDER_TRANSITION_REJECTED:'This action is not available for the current order status.',ORDER_STOCK_CONFLICT:'Reserved inventory does not match the order.',ORDER_NOT_MANAGEABLE:'This order cannot be managed in the current workflow.',
+    TRY_LATER:'Too many attempts. Please wait and try again.',ADMIN_RETRY:'The server is busy. Please try again.',ORIGIN_REJECTED:'The request was rejected. Refresh the page.',
+  })[err?.code]||'Could not connect to the server. Check that the backend is running and try again.';
 }

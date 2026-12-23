@@ -20,6 +20,6 @@ test('admin requests use isolated same-origin routes, credentials and mutation p
     assert.equal(seen[3].path,'/api/v1/admin/orders/order%2F2/action');
     assert.equal(seen[3].opts.headers['X-OfficeStore-Request'],'1');
     globalThis.fetch=async()=>new Response(JSON.stringify({code:'STALE_EDIT'}),{status:409});
-    await assert.rejects(adminApi.saveProduct('p',{}),e=>e.status===409&&e.code==='STALE_EDIT'&&adminError(e).includes('փոխվել'));
+    await assert.rejects(adminApi.saveProduct('p',{}),e=>e.status===409&&e.code==='STALE_EDIT'&&adminError(e).includes('changed'));
   }finally{globalThis.fetch=original;}
 });

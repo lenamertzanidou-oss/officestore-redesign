@@ -6,10 +6,10 @@ This is a separately protected **development-only** administration area, not a l
 
 1. From the inner repository folder, pull backend-foundation and run `npm.cmd run dev:restart`. Wait for READY. The launcher applies migration 202612230006_admin. Leave it running.
 2. Open a **new** terminal in the same repository root. Run `npm.cmd --prefix backend run admin:create`.
-3. At the prompts enter an administrator email address not already used by a customer or administrator and a new password of at least 15 characters. Password input is hidden; type it and press Enter, then repeat. Do not put credentials in commands, code or chat.
+3. At the prompts enter an administrator email address (for example, admin@officestore.local) not already used by a customer or administrator and a new password of at least 15 characters. Password input is hidden; type it and press Enter, then repeat. Do not put credentials in commands, code or chat.
 4. Open http://127.0.0.1:5173/admin and sign in. The existing customer account still works independently at /account.
 
-The CLI only creates an ADMIN in the local `officestore_dev` database, refuses an existing email (including a customer), refuses noninteractive execution and does not ship a predefined credential. Admin sessions are separate, hashed, eight-hour, HttpOnly, same-site cookies, scoped to /api/v1/admin. Every protected endpoint checks ADMIN role, active status and expiration; mutations additionally check exact Origin and the custom mutation header. Login throttling is local/in-memory. Admin password reset, MFA and permission levels require a later production security phase.
+The CLI only creates an ADMIN in the local `officestore_dev` database, refuses an existing email (including a customer), refuses noninteractive execution and does not ship a predefined credential. Admin sessions are separate, hashed, eight-hour, HttpOnly, same-site cookies, scoped to /api/v1/admin. Every protected endpoint checks ADMIN role, active status and expiration; mutations additionally check exact Origin and the custom mutation header. Login throttling is local/in-memory. A local terminal operator can reset an existing active administrator password using `npm.cmd --prefix backend run admin:reset`; this revokes all existing admin sessions and refuses customer accounts. There is no public reset endpoint; production password recovery, MFA and permission levels require a later security phase.
 
 ## Available functionality
 
@@ -21,7 +21,7 @@ The CLI only creates an ADMIN in the local `officestore_dev` database, refuses a
 
 Product updates use current timestamps and original on-hand stock for optimistic concurrency; stale editors must reload instead of overwriting changes. Product updates cannot reduce on-hand below reserved. Order actions also require current version. Serializability and retry preserve inventory during concurrent customer checkout/cancellation and admin operations.
 
-The interface is Armenian and responsive. Dashboard and table counts reflect the local database. Catalog changes can be checked in a fresh storefront tab. Do not enter real customer information until hosting, backups, MFA, access controls, privacy, audit retention, inventory and financial workflows have been reviewed.
+The administration interface is English and responsive. Product names, descriptions, categories, addresses and other stored storefront content remain unchanged. Dashboard and table counts reflect the local database. Catalog changes can be checked in a fresh storefront tab. Do not enter real customer information until hosting, backups, MFA, access controls, privacy, audit retention, inventory and financial workflows have been reviewed.
 
 ## Next phase
 

@@ -5,6 +5,7 @@ import { email, password } from './auth-validation';
 import { hashPassword } from './password';
 import { readConfig } from './config';
 import { DatabaseService } from './database';
+import { resetAdminPassword } from './admin-credentials';
 
 async function ask(prompt:string,secret=false){
   process.stdout.write(prompt);
@@ -27,12 +28,21 @@ async function run(){
   const db=new DatabaseService(url);
   try{
     if(await db.readiness()!=='ok')throw new Error('Start the updated app first (npm run dev:all) to apply migrations.');
-    const address=email(await ask('New administrator email: '));
-    if(await db.client!.user.findUnique({where:{email:address},select:{id:true}}))throw new Error('This email is already used. Choose a separate administrator email.');
+    const reset=process.argv.includes('--reset');
+    const address=email(await ask(reset?'Existing administrator email: ':'New administrator email: '));
+    const existing=await db.client!.user.findUnique({where:{email:address},select:{id:true,role:true,isActive:true}});
+    if(reset&&(!existing||existing.role!=='ADMIN'||!existing.isActive))throw new Error('No active administrator with that email. Create a separate admin account instead.');
+    if(!reset&&existing)throw new Error(existing.role==='ADMIN'?'This administrator already exists. To change its password, run npm run admin:reset.':'This email belongs to a different account. Choose a separate administrator email.');
     const pass=password(await ask('New administrator password (at least 15 characters, hidden): ',true),true);
     if(pass!==await ask('Repeat password (hidden): ',true))throw new Error('Passwords do not match.');
-    await db.client!.user.create({data:{email:address,passwordHash:await hashPassword(pass),role:'ADMIN',isActive:true}});
-    console.log('Administrator created. Open http://127.0.0.1:5173/admin');
+    if(reset){
+      await resetAdminPassword(db.client!,address,pass);
+      console.log('Administrator password reset. Previous admin sessions have been signed out.');
+    }else{
+      await db.client!.user.create({data:{email:address,passwordHash:await hashPassword(pass),role:'ADMIN',isActive:true}});
+      console.log('Administrator created.');
+    }
+    console.log('Open http://127.0.0.1:5173/admin');
   }finally{await db.onModuleDestroy();}
 }
 run().catch(e=>{console.error(e instanceof Error&&!(e as any).code?e.message:'Administrator creation failed. Check the inputs and local database.');process.exitCode=1;});

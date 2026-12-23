@@ -5,6 +5,7 @@ const {createApp}=require('../dist/app.js');
 const {readConfig}=require('../dist/config.js');
 const {createDatabaseClient}=require('../dist/database.js');
 const {hashPassword}=require('../dist/password.js');
+const {resetAdminPassword}=require('../dist/admin-credentials.js');
 const {deliveryDateAllowed}=require('../dist/orders.js');
 const url=process.env.DATABASE_URL;
 if(!url)throw new Error('DATABASE_URL required');
@@ -65,6 +66,13 @@ test('admin isolation, catalog edits, stock reservations, audited order lifecycl
     const other=await action(await getOrder(second.id),'cancel');assert.equal(other.status,'CANCELLED');assert.equal(other.paymentStatus,'CANCELLED');
     stock=await db.inventory.findUnique({where:{productId:product.id}});assert.equal(stock.onHand,8);assert.equal(stock.reserved,0);
     const audits=await json(await call('/admin/audit'));assert.ok(audits.filter(a=>a.actor.email===email).length>=9);
+    await assert.rejects(resetAdminPassword(db,customer.email,'new-secure-test-password'),/No active administrator/);
+    assert.equal((await db.user.findUnique({where:{id:customer.id}})).passwordHash,pass);
+    const newPassword='new-secure-test-password-'+tag;
+    await resetAdminPassword(db,email,newPassword);
+    assert.equal((await call('/admin/me')).status,401);
+    assert.equal((await call('/admin/login',{method:'POST',body:{email,password:pwd}})).status,401);
+    const relogin=await call('/admin/login',{method:'POST',body:{email,password:newPassword}});await json(relogin);cookie=relogin.headers.get('set-cookie').split(';')[0];
     await json(await call('/admin/logout',{method:'POST'}));assert.equal((await call('/admin/me')).status,401);
   }finally{
     if(orderIds.length){await db.payment.deleteMany({where:{orderId:{in:orderIds}}});await db.orderLine.deleteMany({where:{orderId:{in:orderIds}}});await db.order.deleteMany({where:{id:{in:orderIds}}});}

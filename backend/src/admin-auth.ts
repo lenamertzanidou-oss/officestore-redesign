@@ -39,6 +39,10 @@ export class AdminAuth {
     if(!eligible||!valid||!user)throw new UnauthorizedException({code:'INVALID_CREDENTIALS'});
     const value=randomBytes(32).toString('base64url'),previous=token(req);
     await this.db().$transaction(async tx=>{
+      // Prevent a login with the old password from creating a new session
+      // concurrently with a local administrator password reset.
+      const current=await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM "users" WHERE id=${user.id} AND role='ADMIN' AND "isActive"=true AND "passwordHash"=${user.passwordHash} FOR UPDATE`;
+      if(current.length!==1)throw new UnauthorizedException({code:'INVALID_CREDENTIALS'});
       if(previous)await tx.adminSession.deleteMany({where:{tokenHash:hash(previous)}});
       await tx.adminSession.deleteMany({where:{userId:user.id,expiresAt:{lte:new Date()}}});
       await tx.adminSession.create({data:{tokenHash:hash(value),userId:user.id,expiresAt:new Date(Date.now()+MAX_AGE*1000)}});

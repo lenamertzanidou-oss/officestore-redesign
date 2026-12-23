@@ -2,7 +2,7 @@
 
 ## Development only
 
-The initial, customer-auth, catalog, quantity-rule and order migrations plus Prisma schema are under `backend/prisma/`. Run `npm run db:migrate` against a new local PostgreSQL database and use `npm run db:status` to confirm. Docker Compose uses local loopback port 5433 and a named volume. The original WordPress store is untouched; no WooCommerce records are imported. The account page now uses the API; the catalog reads PostgreSQL (prototype records only); checkout saves local orders and reserves stock; wishlist and water scheduling remain prototypes. See ORDERS.md.
+The initial, customer-auth, catalog, quantity-rule, order and admin migrations plus Prisma schema are under `backend/prisma/`. Run `npm run db:migrate` against a new local PostgreSQL database and use `npm run db:status` to confirm. Docker Compose uses local loopback port 5433 and a named volume. The original WordPress store is untouched; no WooCommerce records are imported. The account page now uses the API; the catalog reads PostgreSQL (prototype records only); checkout saves local orders and reserves stock; wishlist and water scheduling remain prototypes. See ORDERS.md.
 
 ## Data model
 
@@ -10,6 +10,7 @@ The initial, customer-auth, catalog, quantity-rule and order migrations plus Pri
 | --- | --- |
 | `users`, `user_profiles`, `addresses`, `sessions` | Customer/staff identities, customer types and delivery addresses. Password hash nullable for future import/reset; development authentication and hashed sessions are implemented. |
 | `categories`, `products`, `product_images`, `inventory` | Parent/child categories, unique SKU/slug, pricing (including old price), quantity minimum, purchase increment, block size, display attributes, demo marker, product images, on-hand and reserved stock. Product visibility defaults to inactive. |
+| `admin_sessions`, `admin_audits` | Separate administrator sessions and auditable admin mutations. |
 | `orders`, `order_lines`, `payments` | Order and line snapshots, delivery, totals, source/status, payment attempt references. No card details. |
 | `water_subscriptions`, `subscription_days`, `recurring_order_runs` | Monthly water schedule, date rows, customer/payment preferences, generated order tracking and duplicate prevention. |
 

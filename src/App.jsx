@@ -1,5 +1,6 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
+import AdminPage from './pages/AdminPage';
 import HomePage from './pages/HomePage';
 import ShopPage from './pages/ShopPage';
 import CategoryPage from './pages/CategoryPage';
@@ -21,6 +22,8 @@ import ScrollToTop from './components/ScrollToTop';
 import { CatalogGate } from './context/CatalogContext';
 
 export default function App() {
+  const {pathname}=useLocation();
+  if(pathname==='/admin'||pathname.startsWith('/admin/'))return <AdminPage/>;
   return <Layout><ScrollToTop/><Routes>
     <Route path="/" element={<CatalogGate><HomePage/></CatalogGate>}/>
     <Route path="/shop" element={<CatalogGate><ShopPage/></CatalogGate>}/>

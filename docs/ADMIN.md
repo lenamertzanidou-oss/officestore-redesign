@@ -1,0 +1,28 @@
+# OfficeStore local administration
+
+This is a separately protected **development-only** administration area, not a live business system. The WordPress site, main branch and existing database records remain untouched by deployment of this feature. New products are marked demo; no actual bank payments, fulfillment dispatch, or customer migration takes place.
+
+## Start and create a separate admin account
+
+1. From the inner repository folder, pull backend-foundation and run `npm.cmd run dev:restart`. Wait for READY. The launcher applies migration 202612230006_admin. Leave it running.
+2. Open a **new** terminal in the same repository root. Run `npm.cmd --prefix backend run admin:create`.
+3. At the prompts enter an administrator email address not already used by a customer or administrator and a new password of at least 15 characters. Password input is hidden; type it and press Enter, then repeat. Do not put credentials in commands, code or chat.
+4. Open http://127.0.0.1:5173/admin and sign in. The existing customer account still works independently at /account.
+
+The CLI only creates an ADMIN in the local `officestore_dev` database, refuses an existing email (including a customer), refuses noninteractive execution and does not ship a predefined credential. Admin sessions are separate, hashed, eight-hour, HttpOnly, same-site cookies, scoped to /api/v1/admin. Every protected endpoint checks ADMIN role, active status and expiration; mutations additionally check exact Origin and the custom mutation header. Login throttling is local/in-memory. Admin password reset, MFA and permission levels require a later production security phase.
+
+## Available functionality
+
+- Dashboard counts, pending orders, low availability and recent orders.
+- Product search/filter, create and edit; price and former price, parent category, description, image URLs (HTTPS or safe /assets paths), quantity minimum and step, pack size, stock, unit label, feature and publication status. Existing SKU and URL slug are intentionally immutable. No hard delete; disable publication instead. New products are demo products and initially inactive in the editor. Use images via URLs for now, not direct file uploads.
+- Category list and creation (root or child); editing, deleting and moving existing categories are deliberately not supported in this phase.
+- Orders search and status filter, contact/address snapshot, order lines, totals and payment status, including guest orders. Manage only current storefront orders with API reservations and one offline payment. Advance PENDING → CONFIRMED → PROCESSING → OUT_FOR_DELIVERY → DELIVERED. Delivering consumes physical on-hand and reserved quantities in the same transaction. Before dispatch, unpaid orders may be cancelled and reservations are released. Paid cancellation/refunds and returns require a future workflow. Payment received can be recorded after confirmation; it never charges a provider. Confirm physical receipt first.
+- Audit: latest 100 catalog/category and order mutations with actor, time, action and non-sensitive details. No credentials or customer contact data in the audit. Admin data responses are no-store.
+
+Product updates use current timestamps and original on-hand stock for optimistic concurrency; stale editors must reload instead of overwriting changes. Product updates cannot reduce on-hand below reserved. Order actions also require current version. Serializability and retry preserve inventory during concurrent customer checkout/cancellation and admin operations.
+
+The interface is Armenian and responsive. Dashboard and table counts reflect the local database. Catalog changes can be checked in a fresh storefront tab. Do not enter real customer information until hosting, backups, MFA, access controls, privacy, audit retention, inventory and financial workflows have been reviewed.
+
+## Next phase
+
+Direct image uploads/object storage, customer service/roles, richer category management, inventory movement ledger, bulk import of verified catalog, water subscriptions, payment integrations/refunds, notification and delivery workflows.

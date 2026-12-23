@@ -84,6 +84,8 @@ model User {
   orders          Order[]
   subscriptions   WaterSubscription[]
   sessions        Session[]
+  adminSessions   AdminSession[]
+  adminAudits     AdminAudit[]
 
   @@map("users")
 }
@@ -324,4 +326,27 @@ model Session {
   @@index([userId, expiresAt])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+model AdminSession {
+  tokenHash String   @id @db.Char(64)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  @@index([userId, expiresAt])
+  @@map("admin_sessions")
+}
+
+model AdminAudit {
+  id          String   @id @default(cuid())
+  actorId     String
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action      String
+  targetId    String
+  details     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@map("admin_audits")
 }

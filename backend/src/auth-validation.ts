@@ -17,7 +17,7 @@ export function email(value: unknown) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result)) badInput();
   return result;
 }
-function password(value: unknown, setting = false) {
+export function password(value: unknown, setting = false) {
   if (typeof value !== 'string' || !value || [...value].length > 128 || Buffer.byteLength(value) > 512 || value.includes('\0')) badInput();
   if (setting && [...value].length < 15) badInput();
   return value;

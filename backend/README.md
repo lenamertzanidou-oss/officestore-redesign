@@ -1,6 +1,6 @@
 # OfficeStore API — development database
 
-The storefront remains independent at http://127.0.0.1:5173. This API runs at port 3001. Node.js 22.12+ on the 22 line or 24+ is required in this phase. Customer authentication, profile, address and read-only catalog and order creation/history/cancellation APIs are available for local testing. Admin writes and real payment processing are not implemented. See [orders](../docs/ORDERS.md).
+The storefront remains independent at http://127.0.0.1:5173. This API runs at port 3001. Node.js 22.12+ on the 22 line or 24+ is required in this phase. Customer authentication, profile, address and read-only catalog and order creation/history/cancellation APIs are available for local testing. Protected local administration is available for catalog writes, stock and order management (see [admin setup](../docs/ADMIN.md)); real payment processing is not implemented. See [orders](../docs/ORDERS.md).
 
 ## Recommended: one terminal for local development
 

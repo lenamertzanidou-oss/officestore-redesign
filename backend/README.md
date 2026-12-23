@@ -2,7 +2,21 @@
 
 The storefront remains independent at http://127.0.0.1:5173. This API runs at port 3001. Node.js 22.12+ on the 22 line or 24+ is required in this phase. Customer authentication, profile, address and read-only catalog APIs are available for local testing; orders and admin writes are not implemented.
 
-## Windows: develop with Docker Desktop and Docker Compose
+## Recommended: one terminal for local development
+
+Open the **inner repository folder** in VS Code (the folder containing both `package.json` and `backend/`). On the first switch to the unified launcher, stop any previously started standalone Frontend and Backend terminals with Ctrl+C. Then run from the repository root:
+
+```powershell
+npm.cmd run dev:all
+```
+
+It checks ports, starts local Docker Desktop when supported, starts the Compose PostgreSQL service, applies pending migrations, builds the API, and starts both web servers. It prints READY only after checking database readiness through the frontend proxy. It never deletes the Compose volume, replaces existing .env, or automatically reseeds existing products. To populate a fresh development catalog, optionally run `npm.cmd run dev:all -- --seed`.
+
+The same command cannot start another managed session. A loopback-only control listener (port 3011) coordinates the launcher; a local ignored session token authorizes stopping only that session. Existing standalone or unknown listeners are reported, never killed automatically. No automatic port shifting is allowed.
+
+From the repository root, `npm.cmd run dev:stop` stops the managed Frontend and Backend without stopping PostgreSQL; `npm.cmd run dev:restart` stops the managed session and starts the updated code again. Ctrl+C in the launcher terminal also stops both web servers. For macOS/Linux use npm instead of npm.cmd. Docker Desktop must already be installed; if it cannot start automatically, open it manually. The launcher intentionally supports only the local Compose dev database on port 5433, not production or alternative database setups.
+
+## Windows: manual development (alternative)
 
 From the repository root, open a new PowerShell terminal. Leave the Vite terminal running. Stop a previous API with Ctrl+C before starting the new version on port 3001.
 

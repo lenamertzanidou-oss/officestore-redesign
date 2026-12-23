@@ -2,25 +2,28 @@
 
 A complete front-end redesign concept for **officestore.am**, built with **React + HTML + CSS + JavaScript** and intended for editing in Visual Studio Code.
 
-## Run in VS Code
+## Run in VS Code (local development)
 
-1. Open this folder in Visual Studio Code.
-2. Open Terminal → New Terminal.
-3. Run:
+Install Node.js 22.12+ (22.x) or 24+ and Docker Desktop. Open the inner repository folder (containing both `package.json` and `backend/`) in VS Code. Stop any previously started standalone Vite and API terminals before switching to the unified launcher.
 
-```bash
-npm install
-npm.cmd run dev
+```powershell
+npm.cmd run dev:all
 ```
 
-4. Open the local address shown by Vite (usually `http://127.0.0.1:5173`). Routes now use clean paths such as `/blog` and `/blog/office-supplies-checklist`.
+Wait for **READY**, then open http://127.0.0.1:5173/. The launcher starts the local database, applies migrations, builds the backend, and starts both web servers. A second invocation reports the existing managed session rather than competing for port 3001 or 5173. Existing database data is preserved. If Docker Desktop cannot start automatically, open it and try again.
 
-For production:
+After updating the code with `git pull --ff-only`, use `npm.cmd run dev:restart` from the same repository root. To stop both web servers, press Ctrl+C in the launcher terminal or run `npm.cmd run dev:stop` in another terminal. The first invocation can optionally seed a new development catalog using `npm.cmd run dev:all -- --seed`.
 
-```bash
+On macOS/Linux substitute npm for npm.cmd. See [backend setup](backend/README.md) for details and standalone manual commands. This is local development only, not a production deployment.
+
+To build the frontend for a local build preview:
+
+```powershell
 npm.cmd run build
 npm.cmd run preview
 ```
+
+The backend must still be reachable for catalog/account functionality.
 
 ## Included page templates
 

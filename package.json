@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:all": "node scripts/dev-all.mjs",
+    "dev:stop": "node scripts/dev-all.mjs --stop",
+    "dev:restart": "node scripts/dev-all.mjs --restart",
     "build": "vite build",
     "preview": "vite preview",
     "postbuild": "node scripts/prerender-seo.mjs"

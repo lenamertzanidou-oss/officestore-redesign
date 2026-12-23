@@ -4,6 +4,8 @@ The catalog, category pages, homepage product listings, search, discounts and ca
 
 ## Update on Windows
 
+Recommended: from the repository root run `git pull --ff-only` then `npm.cmd run dev:restart` to apply migrations and start both managed web servers. For first use, stop old standalone servers and use `npm.cmd run dev:all`. Add `-- --seed` only when intentionally populating demo catalog data. See backend/README.md.
+
 With Docker Desktop running, in the backend directory stop the old API (Ctrl+C), pull the branch, then run:
 
     git pull --ff-only

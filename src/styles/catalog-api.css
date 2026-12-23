@@ -1,7 +1,47 @@
 .catalog-demo-note{padding:8px 20px;background:#edf6fa;color:#31556b;font-size:12px;text-align:center;line-height:1.5;border-bottom:1px solid #d6e6ee}
 .catalog-state{min-height:320px;padding:60px 22px;text-align:center;display:grid;align-content:center;justify-items:center;gap:16px}
 .catalog-state h1{font-size:clamp(20px,3vw,28px);margin:0}.catalog-state p{color:#526579;max-width:520px;margin:0}
-.product-visual-photo{display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff}.product-visual-photo img{width:100%;height:100%;object-fit:contain;display:block}
+/* Real photos should use their full media area. Several older themes style the
+   generic visual at 76–82% size, so scope these overrides to uploaded photos.
+   Keep placeholder art and every existing card/media dimension unchanged. */
+:is(.product-media,.fig-hero-slider-image,.limited-deal-media,.product-gallery-main,.cart-line-image,.checkout-line-visual):has(.product-visual-photo){
+  background:#fff!important;
+}
+.market-product-card .product-media:has(.product-visual-photo){
+  display:block;padding:4px;background:#fff!important;
+}
+.market-product-card .product-media:has(.product-visual-photo)>a,
+.limited-deal-media:has(.product-visual-photo)>a{
+  display:block;width:100%;height:100%;min-width:0;min-height:0;
+}
+.fig-hero-slider-image:has(.product-visual-photo){display:block}
+.product-visual.product-visual-photo{
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:#fff!important;
+  width:100%;height:100%;min-width:0;min-height:0!important;
+}
+.product-visual.product-visual-photo > img,
+:is(.market-product-card,.fig-hero-slider-image,.limited-deal-media,.product-gallery-main,.gallery-thumbs,.cart-line-image,.checkout-line-visual) .product-visual-photo > img{
+  width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;
+  padding:0;display:block;object-fit:contain;object-position:center;mix-blend-mode:normal;
+}
+/* The main gallery comes first in the current markup. Keep it in a full
+   column, with optional thumbnails underneath instead of in the large area. */
+.product-gallery{grid-template-columns:minmax(0,1fr);min-width:0;align-items:start}
+.product-gallery-main{min-width:0}
+.product-gallery-main .product-visual-photo{width:100%;height:100%;min-height:0!important}
+.product-gallery .gallery-thumbs{
+  display:flex;flex-direction:row;gap:8px;overflow-x:auto;margin-top:0;padding:4px;
+}
+.product-gallery .gallery-thumbs button{flex:0 0 60px}
+@media(max-width:760px){
+  .product-gallery-main:has(.product-visual-photo){
+    height:auto;min-height:0;aspect-ratio:1;padding:8px;
+  }
+}
+.product-card:hover .product-media .product-visual-photo,
+.market-product-card:hover .product-visual-photo > img{transform:none}
+
 
 /* Shared quantity + purchase control — wraps inside narrow cards. */
 .product-purchase{min-width:0;width:100%;display:grid;gap:6px}

@@ -39,7 +39,8 @@ export function normalizeQuantity(product,quantity,alreadyInCart=0){
   const amount=Number.isFinite(quantity)?Math.floor(quantity/step)*step:min;
   return Math.min(max,Math.max(min,amount));
 }
-export const sellingUnit=product=>product?.packSize>1?'բլոկ':'միավոր';
+export const sellingUnit=product=>product?.packSize>1?'բլոկ':'հատ';
+export const hasProductDiscount=product=>Boolean(product&&Number.isFinite(product.price)&&product.price>=0&&Number.isFinite(product.oldPrice)&&product.oldPrice>product.price);
 export function quantityNotice(product){
   const {min,step}=quantityRules(product);
   return [product.packSize>1?`1 բլոկ = ${product.packSize} հատ`:'',min>1?`Նվազ.՝ ${min} ${sellingUnit(product)}`:'',step>1?`Քայլ՝ ${step}`:''].filter(Boolean).join(' · ');

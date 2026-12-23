@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import ProductVisual from './ProductVisual';
 import ProductPurchase from './ProductPurchase';
 import { Icon } from './Icons';
-import { formatPrice } from '../data/catalog';
+import ProductPrice from './ProductPrice';
 import { isPurchasable, sellingUnit } from '../utils/catalogApi';
 import { useStore } from '../context/StoreContext';
 
@@ -31,7 +31,7 @@ export default function ProductCard({ product, compact = false }) {
       <div className="product-card-body">
         <Link className="product-title" to={`/product/${product.slug}`}>{product.name}</Link>
         <div className="product-meta">{product.unit}</div>
-        <div className="price-row"><strong>{formatPrice(product.price)}{product.packSize>1&&<small className="purchase-price-unit"> / բլոկ</small>}</strong>{product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}</div>
+        <ProductPrice product={product}/>
         {compact && <small>{isPurchasable(product)?`Առկա է՝ ${product.stock} ${sellingUnit(product)}`:'Առկա չէ'}</small>}
         <ProductPurchase key={product.id} product={product}/>
       </div>

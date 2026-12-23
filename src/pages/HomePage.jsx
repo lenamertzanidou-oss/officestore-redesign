@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { formatPrice } from '../data/catalog';
+import ProductPrice from '../components/ProductPrice';
 import { useCatalog } from '../context/CatalogContext';
 import { isPurchasable } from '../utils/catalogApi';
 import ProductCard from '../components/ProductCard';
@@ -113,10 +113,7 @@ export default function HomePage() {
 
                 <div className="fig-hero-slider-copy">
                   <Link className="fig-hero-slider-title" to={`/product/${activeHeroProduct.slug}`}>{activeHeroProduct.name}</Link>
-                  <div className="fig-hero-slider-price">
-                    <strong>{formatPrice(activeHeroProduct.price)}{activeHeroProduct.packSize>1&&<small className="purchase-price-unit"> / բլոկ</small>}</strong>
-                    {activeHeroProduct.oldPrice && <del>{formatPrice(activeHeroProduct.oldPrice)}</del>}
-                  </div>
+                  <ProductPrice product={activeHeroProduct} className="fig-hero-slider-price"/>
                   <ProductPurchase key={activeHeroProduct.id} product={activeHeroProduct} variant="hero"/>
                 </div>
 

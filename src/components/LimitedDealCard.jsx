@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import ProductVisual from './ProductVisual';
 import ProductPurchase from './ProductPurchase';
-import { formatPrice } from '../data/catalog';
+import ProductPrice from './ProductPrice';
 import { sellingUnit } from '../utils/catalogApi';
 
 export default function LimitedDealCard({ product }) {
@@ -25,10 +25,7 @@ export default function LimitedDealCard({ product }) {
 
       <div className="limited-deal-body">
         <Link className="limited-deal-title" to={`/product/${product.slug}`}>{product.name}</Link>
-        <div className="limited-deal-price">
-          <strong>{formatPrice(product.price)}{product.packSize>1&&<small className="purchase-price-unit"> / բլոկ</small>}</strong>
-          {product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}
-        </div>
+        <ProductPrice product={product} className="limited-deal-price"/>
 
         <ProductPurchase key={product.id} product={product}/>
 

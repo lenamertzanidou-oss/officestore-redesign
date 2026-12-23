@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { formatPrice } from '../data/catalog';
+import ProductPrice from '../components/ProductPrice';
 import { useCatalog } from '../context/CatalogContext';
 import { isPurchasable, sellingUnit } from '../utils/catalogApi';
 import ProductVisual from '../components/ProductVisual';
@@ -34,7 +34,7 @@ export default function ProductPage() {
         <div className="purchase-panel">
           <div className="product-detail-meta"><Link to={`/category/${product.category}`}>{category?.name}</Link><span>SKU {product.sku}</span></div>
           <h1>{product.name}</h1>
-          <div className="detail-price"><strong>{formatPrice(product.price)}{product.packSize>1&&<small className="purchase-price-unit"> / բլոկ</small>}</strong>{product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}</div>
+          <ProductPrice product={product} className="detail-price"/>
           <p className="detail-description">{product.description}</p>
           <div className={`stock-line ${!isPurchasable(product) ? 'out' : ''}`}><span className="stock-dot"/>{isPurchasable(product) ? `Առկա է · ${product.stock} ${sellingUnit(product)} պահեստում` : 'Ժամանակավորապես առկա չէ'}</div>
           <div className="buy-row purchase-detail-row"><ProductPurchase key={product.id} product={product} variant="detail"/><button className={`icon-btn icon-btn-lg ${wished?'is-active':''}`} onClick={() => toggleWishlist(product.id)} aria-label="Ցանկ"><Icon name="heart"/></button></div>

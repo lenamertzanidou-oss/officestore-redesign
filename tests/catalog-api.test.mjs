@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchCatalog, isPurchasable, isValidQuantity, maxOrderQuantity, normalizeQuantity, quantityNotice, sellingUnit, reconcileCart } from '../src/utils/catalogApi.js';
+import { fetchCatalog, isPurchasable, isValidQuantity, maxOrderQuantity, normalizeQuantity, quantityNotice, sellingUnit, reconcileCart, hasProductDiscount } from '../src/utils/catalogApi.js';
 const base={id:1,slug:'water',name:'Water',sku:'DEMO-1',price:100,oldPrice:null,stock:5,minQty:2,quantityStep:1,packSize:1,categoryPath:['water'],specs:[],images:[{url:'/assets/test.png',alt:'Water'}],createdAt:'2026-12-22T00:00:00Z'};
 test('cart uses catalog stock, minimum quantity, exact IDs and merges duplicate lines',()=>{
   const products=[base,{...base,id:'real',stock:1,minQty:2},{...base,id:2,stock:0}];
@@ -48,4 +48,16 @@ test('block quantity and price count whole sellable blocks, not individual conte
   assert.equal(sellingUnit(p),'բլոկ');
   assert.match(quantityNotice(p),/12 հատ/);
   assert.equal(isValidQuantity(p,3,2),false);
+});
+
+test('minimum-order labels use hats for individual products and blocks for pack products',()=>{
+  assert.equal(sellingUnit(base),'հատ');
+  assert.equal(quantityNotice(base),'Նվազ.՝ 2 հատ');
+  assert.equal(quantityNotice({...base,minQty:4,quantityStep:2}), 'Նվազ.՝ 4 հատ · Քայլ՝ 2');
+  assert.equal(quantityNotice({...base,minQty:2,packSize:12}), '1 բլոկ = 12 հատ · Նվազ.՝ 2 բլոկ');
+});
+test('discount presentation depends on a valid previous price, not on the badge',()=>{
+  assert.equal(hasProductDiscount({...base,oldPrice:125,badge:null}),true);
+  assert.equal(hasProductDiscount({...base,price:0,oldPrice:125}),true);
+  for(const oldPrice of [null,100,99,'125',Infinity])assert.equal(hasProductDiscount({...base,oldPrice,badge:'-10%'}),false);
 });

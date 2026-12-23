@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Breadcrumbs, EmptyState, OrderProgress } from '../components/Common';
 import ProductVisual from '../components/ProductVisual';
@@ -6,7 +6,10 @@ import { Icon } from '../components/Icons';
 import { formatPrice } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { profileAddresses } from '../utils/accountProfile';
-import { accountApi } from '../utils/accountApi';
+import { useCatalog } from '../context/CatalogContext';
+import { orderAttempt } from '../utils/orderAttempt';
+import { formatDeliveryDate } from '../utils/deliverySchedule';
+import { accountApi, accountErrorMessage } from '../utils/accountApi';
 
 import { paymentMethods } from '../data/paymentMethods';
 
@@ -38,30 +41,44 @@ function PaymentMark({ id }) {
 export default function CheckoutPage() {
   const { cartLines, subtotal, deliveryFee, total, hasFreeDelivery, clearCart, deliveryDate, deliveryOptions } = useStore();
   const [profile,setProfile] = useState(undefined);
+  const [profileError,setProfileError]=useState(false);
+  const {retry}=useCatalog();
   const savedAddress = profileAddresses(profile).find(a=>a.id===profile?.defaultAddressId) || profileAddresses(profile)[0];
-  useEffect(()=>{const c=new AbortController();accountApi.me(c.signal).then(p=>{if(!c.signal.aborted)setProfile(p);}).catch(()=>{if(!c.signal.aborted)setProfile(null);});return()=>c.abort();},[]);
+  useEffect(()=>{const c=new AbortController();accountApi.me(c.signal).then(p=>{if(!c.signal.aborted)setProfile(p);}).catch(()=>{if(!c.signal.aborted){setProfileError(true);setProfile(null);}});return()=>c.abort();},[]);
   const [payment, setPayment] = useState('cash');
-  const [ordered, setOrdered] = useState(false);
-  const [orderId,setOrderId] = useState('');
+  const [order,setOrder] = useState(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [needsRefresh,setNeedsRefresh]=useState(false);
+  const inFlight=useRef(false);
 
   const itemCount = cartLines.reduce((sum, line) => sum + line.quantity, 0);
   const payable = total;
   const selectedDelivery = deliveryOptions.find((option) => option.value === deliveryDate) || deliveryOptions[0];
 
-  const submit = (e) => {
+  const submit = async e => {
     e.preventDefault();
-    // Checkout remains a visual prototype; do not create browser-only accounts
-    // or attach fictional orders to the real authenticated customer.
-    const id = 'OS-DEMO-'+(globalThis.crypto?.randomUUID?.().slice(0,8) || Date.now().toString(36)).toUpperCase();
-    setOrderId(id);
-    setOrdered(true);
-    clearCart();
-    window.scrollTo({top:0, behavior:'smooth'});
+    if(inFlight.current||profileError||!selectedDelivery)return;
+    const form=new FormData(e.currentTarget);
+    const get=k=>String(form.get(k)||'').trim();
+    const payload={customerId:profile?.id||null,firstName:get('firstName'),lastName:get('lastName'),phone:get('phone'),email:get('email'),address:get('address'),city:get('city'),deliveryNotes:get('deliveryNotes'),deliveryDate:selectedDelivery.value,paymentMethod:payment,expectedTotalMinor:Math.round(total*100),lines:cartLines.map(l=>({id:l.id,quantity:l.quantity,expectedUnitPriceMinor:Math.round(l.product.price*100),expectedPackSize:l.product.packSize})).sort((a,b)=>String(a.id).localeCompare(String(b.id)))};
+    inFlight.current=true;setBusy(true);setError('');setNeedsRefresh(false);
+    try {
+      const attempt=await orderAttempt(payload);
+      const result=await accountApi.createOrder(attempt.body);
+      if(!result?.orderNumber)throw new Error('Invalid order response');
+      setOrder(result);clearCart();attempt.complete();
+      window.scrollTo({top:0,behavior:'smooth'});
+    } catch(err) {
+      setError(err?.status?accountErrorMessage(err):'Պատվերի արդյունքը դեռ հայտնի չէ։ Նույն տվյալներով փորձեք նորից՝ կրկնակի պատվերից խուսափելու համար։');
+      setNeedsRefresh(['PRICE_CHANGED','PRODUCT_UNAVAILABLE','INVALID_QUANTITY','OUT_OF_STOCK','DELIVERY_DATE_CHANGED','SESSION_CHANGED'].includes(err?.code));
+    } finally {inFlight.current=false;setBusy(false);}
   };
 
   if (profile===undefined) return <div className="container checkout-page"><p role="status">Ստուգում ենք հաշվի տվյալները…</p></div>;
+  if (profileError) return <div className="container checkout-page"><p role="alert">Չհաջողվեց ստուգել հաշիվը։</p><button className="btn btn-primary" onClick={()=>window.location.reload()}>Փորձել նորից</button></div>;
 
-  if (ordered) {
+  if (order) {
     return (
       <div className="container checkout-confirmation-page">
         <Breadcrumbs items={[{label:'Զամբյուղ',to:'/cart'},{label:'Հաստատում'}]}/>
@@ -70,9 +87,9 @@ export default function CheckoutPage() {
         <section className="checkout-confirmation">
           <div className="checkout-confirmation-hero">
             <span className="checkout-confirmation-icon"><Icon name="check" size={26}/></span>
-            <span className="checkout-confirmation-kicker">Փորձնական պատվեր</span>
-            <h1>Ձեր պատվերի ձևակերպումն ավարտված է</h1>
-            <p>Սա փորձնական պատվեր է։ Տվյալները չեն ուղարկվել OfficeStore-ին և վճարում չի կատարվել։</p>
+            <span className="checkout-confirmation-kicker">{order.isDemo?'Փորձնական կատալոգի պատվեր':'Պատվեր'}</span>
+            <h1>Ձեր պատվերը պահպանվել է</h1>
+            <p>Պատվերը պահպանվել է տվյալների բազայում և սպասում է հաստատման։ Վճարում չի կատարվել։</p>
           </div>
 
           <div className="checkout-confirmation-details">
@@ -80,14 +97,14 @@ export default function CheckoutPage() {
               <span className="checkout-confirmation-detail-icon"><Icon name="package" size={17}/></span>
               <span>
                 <small>Պատվերի համարը</small>
-                <strong>#{orderId}</strong>
+                <strong>#{order.orderNumber}</strong>
               </span>
             </div>
 
-            {selectedDelivery && (
+            {order.deliveryDate && (
               <div className="checkout-confirmation-delivery">
                 <span className="checkout-confirmation-detail-icon checkout-confirmation-detail-icon--delivery"><Icon name="calendar" size={16}/></span>
-                <span><small>Ընտրված առաքման օր</small><strong>{selectedDelivery.label}</strong></span>
+                <span><small>Ընտրված առաքման օր</small><strong>{formatDeliveryDate(order.deliveryDate)}</strong></span>
               </div>
             )}
           </div>
@@ -95,15 +112,15 @@ export default function CheckoutPage() {
           <div className="checkout-confirmation-status">
             <span><Icon name="phone" size={16}/></span>
             <div>
-              <strong>Փորձնական ձևակերպում</strong>
-              <small>Իրական պատվերների հաստատման համար անհրաժեշտ է backend-ի միացում։</small>
+              <strong>Սպասում է հաստատման · {formatPrice(order.totalMinor/100)}</strong>
+              <small>Այս միջավայրում իրական առաքում և գանձում չեն կատարվում։</small>
             </div>
           </div>
 
 
           <div className="checkout-confirmation-actions">
-            <Link className="btn btn-primary" to="/shop">Շարունակել գնումները <Icon name="arrow" size={15}/></Link>
-            {profile && <Link className="btn btn-secondary" to="/account">Իմ էջը</Link>}
+            <Link className="btn btn-primary" to="/shop" onClick={retry}>Շարունակել գնումները <Icon name="arrow" size={15}/></Link>
+            {profile && <Link className="btn btn-secondary" to="/account" onClick={retry}>Իմ էջը</Link>}
           </div>
         </section>
       </div>
@@ -126,7 +143,7 @@ export default function CheckoutPage() {
           </header>
 
           <form className="checkout-layout" onSubmit={submit}>
-            <div className="checkout-form">
+            <div className="checkout-form" inert={busy?true:undefined}>
               <div className="checkout-main-panel">
                 <div className="checkout-login-note">
                 <span><Icon name="user" size={16}/></span>
@@ -196,16 +213,16 @@ export default function CheckoutPage() {
 
                 <div className="payment-list payment-list--compact">
                   {paymentMethods.map(([id,title,text]) => (
-                    <button type="button" key={id} className={payment===id?'is-active':''} onClick={()=>setPayment(id)}>
+                    <button type="button" key={id} className={payment===id?'is-active':''} disabled={busy||!['cash','bank'].includes(id)} onClick={()=>setPayment(id)}>
                       <PaymentMark id={id}/>
-                      <span><strong>{title}</strong><small>{text}</small></span>
+                      <span><strong>{title}</strong><small>{['cash','bank'].includes(id)?text:'Դեռ հասանելի չէ'}</small></span>
                       <span className="radio-dot"/>
                     </button>
                   ))}
                 </div>
               </section>
 
-                <p className="checkout-guest-footnote">Սա փորձնական ձևակերպում է։ Պատվերը չի ուղարկվում սերվեր և չի ավելացվում իրական հաշվի պատմությանը։</p>
+                <p className="checkout-guest-footnote">Պատվերը պահպանվում է տեղական տվյալների բազայում։ Առցանց վճարումները դեռ միացված չեն։</p>
               </div>
             </div>
 
@@ -249,8 +266,10 @@ export default function CheckoutPage() {
               <div className="summary-total"><span>Ընդհանուր</span><strong>{formatPrice(payable)}</strong></div>
 
 
-              <button className="btn btn-primary btn-lg full-width checkout-submit">
-                Փորձնական պատվեր հաստատել
+              {error&&<p className="ac19-error" role="alert">{error}</p>}
+              {needsRefresh&&<button type="button" className="btn btn-secondary full-width" onClick={()=>window.location.reload()}>Թարմացնել էջը</button>}
+              <button disabled={busy||!selectedDelivery||needsRefresh} className="btn btn-primary btn-lg full-width checkout-submit">
+                {busy?'Պահպանվում է…':'Հաստատել պատվերը'}
                 <Icon name="arrow" size={16}/>
               </button>
 

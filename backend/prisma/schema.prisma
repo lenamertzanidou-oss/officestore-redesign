@@ -216,6 +216,8 @@ model Order {
   taxMinor        Int                @default(0)
   totalMinor      Int
   idempotencyKey  String?            @unique
+  requestHash     String?            @db.Char(64)
+  isDemo          Boolean            @default(false)
   lines           OrderLine[]
   payments        Payment[]
   recurringRun    RecurringOrderRun?
@@ -236,6 +238,8 @@ model OrderLine {
   quantity       Int
   unitPriceMinor Int
   lineTotalMinor Int
+  packSizeSnapshot Int @default(1)
+  unitLabelSnapshot String?
   order          Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
   product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 

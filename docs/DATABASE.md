@@ -2,7 +2,7 @@
 
 ## Development only
 
-The initial, customer-auth, catalog and quantity-rule migrations plus Prisma schema are under `backend/prisma/`. Run `npm run db:migrate` against a new local PostgreSQL database and use `npm run db:status` to confirm. Docker Compose uses local loopback port 5433 and a named volume. The original WordPress store is untouched; no WooCommerce records are imported. The account page now uses the API; the catalog reads PostgreSQL (prototype records only); checkout, wishlist and water scheduling remain prototypes.
+The initial, customer-auth, catalog, quantity-rule and order migrations plus Prisma schema are under `backend/prisma/`. Run `npm run db:migrate` against a new local PostgreSQL database and use `npm run db:status` to confirm. Docker Compose uses local loopback port 5433 and a named volume. The original WordPress store is untouched; no WooCommerce records are imported. The account page now uses the API; the catalog reads PostgreSQL (prototype records only); checkout saves local orders and reserves stock; wishlist and water scheduling remain prototypes. See ORDERS.md.
 
 ## Data model
 

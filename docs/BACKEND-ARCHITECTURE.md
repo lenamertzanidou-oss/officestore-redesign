@@ -6,7 +6,7 @@ This branch begins a new independent application. The existing WordPress/WooComm
 
 ## Components
 
-- `backend/`: NestJS + TypeScript REST API, `/api/v1`, local port 3001. Process health and database readiness endpoints plus development customer auth/profile/address APIs and read-only catalog; no production customer data or real commerce CRUD yet.
+- `backend/`: NestJS + TypeScript REST API, `/api/v1`, local port 3001. Process health and database readiness endpoints plus development customer auth/profile/address APIs and read-only catalog and local order creation/history/cancellation; no production customer data, staff operations or live payments.
 - Existing storefront: React/Vite. Incrementally replace demo data through typed API adapters; retain the approved design. Evaluate Next.js storefront migration separately after the data/API contract is stable, to avoid unnecessary rework.
 - PostgreSQL with Prisma: versioned migrations and constraints; no browser-only authoritative storage. The first migration defines identity, catalog, inventory, orders, payments and recurring-delivery tables. See DATABASE.md.
 - Admin: authenticated staff application; catalog, inventory, orders, customers, recurring water and service requests, with explicit roles and audit logs. Build after the corresponding API modules.
@@ -18,7 +18,7 @@ This branch begins a new independent application. The existing WordPress/WooComm
 2. PostgreSQL development instance, schema/migrations, seed with fictional data, readiness check including database connectivity (implemented; run local setup).
 3. Customer identity/password hashing/sessions, profiles and addresses (development implementation). Email verification, password recovery and staff permissions are pending. See CUSTOMER-AUTH.md.
 4. Catalog, SKU/stock, images, categories, search (read-only API and storefront connected; prototype seed only; admin writes and migration pending; see CATALOG.md); store money in integer minor units and derive order totals on the server. Confirm AMD rounding, taxes and delivery rules before launch.
-5. Checkout and immutable order snapshots, inventory reservation transaction, fulfillment/status transitions, idempotent order creation. Address delivery only (no pickup).
+5. Checkout and immutable order snapshots, inventory reservation transaction, fulfillment/status transitions, idempotent order creation (local creation/history and pending customer cancellation implemented; staff fulfillment/status transitions pending). Address delivery only (no pickup). See ORDERS.md.
 6. Admin panel and staff audit events. Customer access must be scoped to their own resources.
 7. Recurring water: minimum 2, free delivery, monthly dates, Sunday moves to Monday, personal cash/card/Idram/TelCell; corporate bank transfer only. See WATER-SUBSCRIPTIONS-BACKEND.md. Use Asia/Yerevan calendar and unique occurrence/order keys; confirm end-of-month and shifted-date collision behavior.
 8. Payment integrations: server-validated provider callbacks, idempotency and reconciliation; no card details stored by OfficeStore. Do not charge recurring orders without provider support and customer authorization. Confirm actual providers and contracts.
@@ -27,7 +27,7 @@ This branch begins a new independent application. The existing WordPress/WooComm
 ## API foundation acceptance criteria
 
 - Frontend command remains unchanged.
-- Local API returns HTTP 200 for `GET /api/v1/health` and identifies the service. This is liveness only, not database readiness. `GET /api/v1/ready` verifies the database connection and all four migrations.
+- Local API returns HTTP 200 for `GET /api/v1/health` and identifies the service. This is liveness only, not database readiness. `GET /api/v1/ready` verifies the database connection and all five migrations.
 - Unknown routes return 404. Exact local origins are allowlisted; CORS is not authentication.
 - API build and automated tests run independently of the storefront. No secret or actual customer data is committed.
 

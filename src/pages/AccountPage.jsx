@@ -7,6 +7,8 @@ import { useCatalog } from '../context/CatalogContext';
 import { useStore } from '../context/StoreContext';
 import { accountEmail, profileAddresses } from '../utils/accountProfile';
 import { accountApi, accountErrorMessage } from '../utils/accountApi';
+import { formatPrice } from '../data/catalog';
+import { formatDeliveryDate } from '../utils/deliverySchedule';
 import './account-redesign.css';
 
 const tabs = [
@@ -143,19 +145,46 @@ function Profile({profile,busy,onAction}) {
     </form>
   </Panel>;
 }
-function Orders() {
-  return <Panel title="Իմ պատվերները" description="Իրական պատվերների պատմությունը դեռ միացված չէ։"><Empty icon="package" title="Պատվերների համակարգը մշակման փուլում է" text="Փորձնական պատվերները չեն ներկայացվում որպես իրական պատվերներ։"/></Panel>;
+const orderStatuses={PENDING:'Սպասում է հաստատման',CONFIRMED:'Հաստատված',PROCESSING:'Մշակվում է',OUT_FOR_DELIVERY:'Առաքման ճանապարհին',DELIVERED:'Առաքված',CANCELLED:'Չեղարկված'};
+const paymentLabels={CASH:'Կանխիկ',BANK_TRANSFER:'Բանկային փոխանցում',CARD:'Բանկային քարտ',IDRAM:'Idram',TELCELL:'TelCell'};
+function Orders({history,error,reload,onCancel}) {
+  const [confirmId,setConfirmId]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [cancelError,setCancelError]=useState('');
+  const cancel=async id=>{if(busy)return;setBusy(true);setCancelError('');try{await onCancel(id);setConfirmId(null);}catch(e){setCancelError(accountErrorMessage(e));}finally{setBusy(false);}};
+  return <Panel title="Իմ պատվերները" description="Ձեր պատվերները և դրանց ընթացքը">
+    {error?<><p className="ac19-error" role="alert">{error}</p><button className="ac19-primary" onClick={reload}>Փորձել նորից</button></>:!history?<p role="status">Բեռնվում են պատվերները…</p>:!history.orders.length?<Empty icon="package" title="Դեռ պատվերներ չկան" text="Ձեր առաջին պատվերը կհայտնվի այստեղ։" to="/shop" label="Դիտել ապրանքները"/>:<>
+    {cancelError&&<p className="ac19-error" role="alert">{cancelError}</p>}
+    <div className="ac19-orders">{history.orders.map(o=><article className="ac19-order" key={o.id}>
+      <div className="ac19-order-head"><div><strong>#{o.orderNumber}</strong><small>{new Date(o.createdAt).toLocaleDateString('hy-AM',{timeZone:'Asia/Yerevan'})}{o.isDemo?' · Փորձնական կատալոգ':''}</small></div><span className="ac19-chip">{orderStatuses[o.status]||o.status}</span><strong>{formatPrice(o.totalMinor/100)}</strong></div>
+      <details><summary>Պատվերի մանրամասները</summary>
+        {o.lines.map(l=><div className="ac19-order-line" key={l.id}><span>{l.name}<small>{l.quantity} {l.packSize>1?`բլոկ × ${l.packSize} հատ`:l.unit||'հատ'} × {formatPrice(l.unitPriceMinor/100)}</small></span><strong>{formatPrice(l.lineTotalMinor/100)}</strong></div>)}
+        <div className="ac19-order-line"><span>Առաքում · {formatDeliveryDate(o.deliveryDate)}</span><strong>{o.deliveryMinor?formatPrice(o.deliveryMinor/100):'Անվճար'}</strong></div>
+        <p className="ac19-lead">Վճարում՝ {paymentLabels[o.paymentMethod]||o.paymentMethod} · {o.paymentStatus==='PENDING'?'Չվճարված':o.paymentStatus==='CANCELLED'?'Չեղարկված':o.paymentStatus==='PAID'?'Վճարված':'Ստուգման ենթակա'}</p>
+        {o.status==='PENDING'&&o.paymentStatus==='PENDING'&&(confirmId===o.id?<div className="ac19-order-confirm"><span>Չեղարկե՞լ այս պատվերը։</span><button disabled={busy} className="btn btn-secondary" onClick={()=>cancel(o.id)}>Այո, չեղարկել</button><button disabled={busy} className="btn btn-secondary" onClick={()=>setConfirmId(null)}>Ոչ</button></div>:<button disabled={busy} className="btn btn-secondary" onClick={()=>setConfirmId(o.id)}>Չեղարկել պատվերը</button>)}
+      </details>
+    </article>)}</div>
+    {history.total>history.orders.length&&<p>Ցուցադրվում են վերջին {history.orders.length} պատվերները։</p>}
+    </>}
+  </Panel>;
 }
 function Water() {
   return <Panel className="ac19-water-panel" title="Պարբերական ջուր" description="Ապարան 18,9 լ · Առաքման գրաֆիկ"><Empty icon="droplet" title="Բաժանորդագրությունների կապը դեռ մշակվում է" text="Կարող եք դիտել պլանավորման փորձնական էջը։ Իրական պարբերական պատվեր չի ստեղծվի։" to="/water-subscription" label="Դիտել պլանավորումը"/></Panel>;
 }
 function Dashboard({profile,onProfileChange,onLogout,onExpired}) {
+  const [history,setHistory]=useState(null);
+  const [ordersError,setOrdersError]=useState('');
+  const [orderAttempt,setOrderAttempt]=useState(0);
+  const reloadOrders=()=>setOrderAttempt(n=>n+1);
+  useEffect(()=>{const c=new AbortController();setOrdersError('');accountApi.orders(c.signal).then(data=>{if(!c.signal.aborted)setHistory(data);}).catch(e=>{if(!c.signal.aborted)setOrdersError(accountErrorMessage(e));});return()=>c.abort();},[profile.id,orderAttempt]);
+  const cancelOrder=async id=>{const cancelled=await accountApi.cancelOrder(id);retryCatalog();setHistory(h=>h?{...h,orders:h.orders.map(o=>o.id===id?cancelled:o)}:h);};
+  const ordersPanel=<Orders history={history} error={ordersError} reload={reloadOrders} onCancel={cancelOrder}/>;
   const [tab,setTab]=useState('overview');
   const [feedback,setFeedback]=useState('');
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const {wishlist}=useStore();
-  const {products,status:catalogStatus}=useCatalog();
+  const {products,status:catalogStatus,retry:retryCatalog}=useCatalog();
   const favorites=products.filter(p=>wishlist.includes(p.id));
   const corporate=profile.type==='corporate';
   const run=async action=>{
@@ -182,16 +211,16 @@ function Dashboard({profile,onProfileChange,onLogout,onExpired}) {
         {busy&&<p role="status" className="ac19-lead">Խնդրում ենք սպասել…</p>}
         {tab==='overview'&&<>
           <div className="ac19-overview-title"><div><h2>Հաշվի ամփոփում</h2><p>Ձեր հաշիվն ու պահպանված տվյալները</p></div><Link className="ac19-primary" to="/shop">Նոր գնում <Icon name="arrow" size={16}/></Link></div>
-          <div className="ac19-stats">{[['package','Պատվերներ','—','Դեռ չի միացվել'],['location','Առաքման հասցեներ',profileAddresses(profile).length,'Պահպանված հասցեներ'],['heart','Նախընտրելիներ',catalogStatus==='ready'?favorites.length:'—','Այս դիտարկիչում']].map(([icon,label,value,desc],i)=><div className={'ac19-stat ac19-stat-'+i} key={label}><span><Icon name={icon} size={23}/></span><small>{label}</small><strong>{value}</strong><p>{desc}</p></div>)}</div>
-          <Orders/><Water/>
+          <div className="ac19-stats">{[['package','Պատվերներ',history?.total??'—','Պահպանված պատվերներ'],['location','Առաքման հասցեներ',profileAddresses(profile).length,'Պահպանված հասցեներ'],['heart','Նախընտրելիներ',catalogStatus==='ready'?favorites.length:'—','Այս դիտարկիչում']].map(([icon,label,value,desc],i)=><div className={'ac19-stat ac19-stat-'+i} key={label}><span><Icon name={icon} size={23}/></span><small>{label}</small><strong>{value}</strong><p>{desc}</p></div>)}</div>
+          {ordersPanel}<Water/>
           <Panel title="Արագ գործողություններ"><div className="ac19-quick">{[['location','Ավելացնել հասցե','addresses'],['heart','Նախընտրելիներ','favorites'],[corporate?'building':'user','Խմբագրել տվյալները','profile']].map(([icon,label,id])=><button key={id} onClick={()=>navigateTab(id)}><Icon name={icon} size={21}/><strong>{label}</strong><Icon name="arrow" size={15}/></button>)}</div></Panel>
         </>}
-        {tab==='orders'&&<Orders/>}
+        {tab==='orders'&&ordersPanel}
         {tab==='water'&&<Water/>}
         {tab==='favorites'&&<Panel title="Նախընտրելիներ" description="Այս դիտարկիչում պահպանված ապրանքները։">{catalogStatus!=='ready'?<p role="status">Կատալոգը դեռ հասանելի չէ։</p>:favorites.length?<div className="ac19-favorites">{favorites.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<Empty icon="heart" title="Դեռ նախընտրելիներ չկան" text="Սեղմեք ապրանքի սրտիկին՝ այստեղ պահպանելու համար։" to="/shop" label="Դիտել ապրանքները"/>}</Panel>}
         {tab==='addresses'&&<Addresses profile={profile} busy={busy} onAction={run}/>}
         {tab==='profile'&&<Profile profile={profile} busy={busy} onAction={run}/>}
-        <Notice>Տվյալները պահպանվում են սերվերում։ Օգտագործեք միայն փորձնական հաշիվ․ էլ․ հասցեի հաստատումը և առևտրային գործառույթները դեռ միացված չեն։</Notice>
+        <Notice>Տվյալները պահպանվում են սերվերում։ Օգտագործեք միայն փորձնական հաշիվ․ էլ․ հասցեի հաստատումը, առցանց վճարումները և իրական առաքումները դեռ միացված չեն։</Notice>
       </div>
     </div>
   </div>;

@@ -147,3 +147,14 @@
 
 
 .ac19 button:disabled{opacity:.6;cursor:not-allowed}
+
+.ac19-orders{display:grid;gap:12px}
+.ac19-order{border:1px solid #e0e7eb;border-radius:14px;padding:16px}
+.ac19-order-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}
+.ac19-order-head small,.ac19-order-line small{display:block;color:#657482;margin-top:5px;font-size:.82rem}
+.ac19-order details{margin-top:12px}
+.ac19-order summary{color:#245495;cursor:pointer;font-weight:600}
+.ac19-order-line{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid #edf0f2}
+.ac19-order-line strong{white-space:nowrap}
+.ac19-order-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.payment-list button:disabled{opacity:.5;cursor:not-allowed}

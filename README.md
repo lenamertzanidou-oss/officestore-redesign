@@ -74,7 +74,7 @@ The backend must still be reachable for catalog/account functionality.
 
 ## Independent backend (development branch)
 
-The storefront remains a prototype. A separate NestJS API and PostgreSQL database foundation now live in `backend/` on `backend-foundation`. See [backend setup](backend/README.md) and [database design](docs/DATABASE.md). The account page now uses the development authentication/profile API and PostgreSQL (see [customer accounts](docs/CUSTOMER-AUTH.md)). Catalog, real orders and payments remain disconnected and no production customer data is imported.
+The storefront remains a prototype. A separate NestJS API and PostgreSQL database foundation now live in `backend/` on `backend-foundation`. See [backend setup](backend/README.md) and [database design](docs/DATABASE.md). The account page now uses the development authentication/profile API and PostgreSQL (see [customer accounts](docs/CUSTOMER-AUTH.md)). Catalog and local order creation/history are connected to PostgreSQL; real payments and fulfillment are not connected and no production customer data is imported. See [orders](docs/ORDERS.md).
 
 ## Important
 

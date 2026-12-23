@@ -1,10 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 export function badInput(): never { throw new BadRequestException({ code: 'INVALID_INPUT' }); }
-function record(value: unknown, keys: string[]) {
+export function record(value: unknown, keys: string[]) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(k => !keys.includes(k))) badInput();
   return value as Record<string, unknown>;
 }
-function text(value: unknown, max: number, required = true, multiline = false): string {
+export function text(value: unknown, max: number, required = true, multiline = false): string {
   if (value === undefined && !required) return '';
   if (typeof value !== 'string') badInput();
   const result = (multiline ? value.replace(/\r\n?/g, '\n') : value).trim();
@@ -12,7 +12,7 @@ function text(value: unknown, max: number, required = true, multiline = false): 
   if ((required && !result) || result.length > max || control.test(result)) badInput();
   return result;
 }
-function email(value: unknown) {
+export function email(value: unknown) {
   const result = text(value, 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result)) badInput();
   return result;

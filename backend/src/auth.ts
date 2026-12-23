@@ -10,7 +10,7 @@ const COOKIE = 'os_session';
 const MAX_AGE = 7 * 24 * 60 * 60;
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const newToken = () => randomBytes(32).toString('base64url');
-type Request = { headers: Record<string, string | string[] | undefined>; socket: { remoteAddress?: string } };
+export type Request = { headers: Record<string, string | string[] | undefined>; socket: { remoteAddress?: string } };
 type Response = { setHeader(name: string, value: string): void };
 function header(req: Request, name: string): string | undefined { const value = req.headers[name]; return typeof value === 'string' ? value : undefined; }
 function tokenFrom(req: Request): string | undefined {
@@ -107,6 +107,11 @@ export class CustomerAuth {
     this.cookie(res, '', true);
     return { status: 'ok' };
   }
+  async optionalUserId(req: Request): Promise<string | null> {
+    if (!/(?:^|;\s*)os_session=/.test(header(req, 'cookie') || '')) return null;
+    try { return await this.userId(req); } catch (error) { if (error instanceof UnauthorizedException) return null; throw error; }
+  }
+  limitOrders(req: Request) { this.limiter.check('orders:ip:' + (req.socket.remoteAddress || 'unknown'), 30); }
   async userId(req: Request): Promise<string> {
     const token = tokenFrom(req);
     if (!token) unauthorized();

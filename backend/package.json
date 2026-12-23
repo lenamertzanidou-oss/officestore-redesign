@@ -15,7 +15,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:seed": "npm run build && node dist/seed.js",
-    "test:db": "npm run build && node --test tests/database.test.cjs tests/auth.test.cjs tests/catalog.test.cjs",
+    "test:db": "npm run build && node --test tests/database.test.cjs tests/auth.test.cjs tests/catalog.test.cjs tests/orders.test.cjs",
     "db:seed:catalog": "npm run build && node dist/seed-catalog.js"
   },
   "dependencies": {

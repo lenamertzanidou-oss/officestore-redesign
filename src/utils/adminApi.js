@@ -26,7 +26,7 @@ export function adminError(err){
     STALE_EDIT:'The data has changed. Close the editor, refresh the list and try again.',STOCK_BELOW_RESERVED:'Stock on hand cannot be lower than reserved stock.',
     DUPLICATE_CODE:'This SKU or URL slug is already in use.',CATEGORY_UNAVAILABLE:'The selected category is unavailable.',IMMUTABLE_PRODUCT_CODE:'The SKU and URL slug cannot be changed.',
     ORDER_TRANSITION_REJECTED:'This action is not available for the current order status.',ORDER_STOCK_CONFLICT:'Reserved inventory does not match the order.',ORDER_NOT_MANAGEABLE:'This order cannot be managed in the current workflow.',
-    INVALID_IMAGE:'Invalid image. Choose a supported JPEG, PNG or WebP under 5 MB.',CATEGORY_CYCLE:'A category cannot be its own parent or descendant.',IMAGE_NOT_FOUND:'The image no longer exists.',EXPORT_TOO_LARGE:'The export is too large.',IMPORT_ROW_FAILED:'Import rejected. No changes were saved.',
+    INVALID_IMAGE:'Invalid image. Choose a valid still JPEG, PNG or WebP up to 5 MB and 32 megapixels.',IMAGE_UPLOAD_BUSY:'Image optimization is busy. Please try again in a moment.',CATEGORY_CYCLE:'A category cannot be its own parent or descendant.',IMAGE_NOT_FOUND:'The image no longer exists.',EXPORT_TOO_LARGE:'The export is too large.',IMPORT_ROW_FAILED:'Import rejected. No changes were saved.',
     TRY_LATER:'Too many attempts. Please wait and try again.',ADMIN_RETRY:'The server is busy. Please try again.',ORIGIN_REJECTED:'The request was rejected. Refresh the page.',
   })[err?.code]||'Could not connect to the server. Check that the backend is running and try again.';
 }

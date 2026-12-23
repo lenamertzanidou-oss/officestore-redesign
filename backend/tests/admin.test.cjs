@@ -1,5 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+const sharp=require('sharp');
 const {randomUUID,randomBytes,createHash}=require('node:crypto');
 const {createApp}=require('../dist/app.js');
 const {readConfig}=require('../dist/config.js');
@@ -39,13 +40,13 @@ test('admin isolation, catalog edits, stock reservations, audited order lifecycl
     const editCategory=(body)=>call('/admin/categories/'+c.id,{method:'PATCH',body:{name:'Renamed admin category',parentId:null,isActive:true,expectedUpdatedAt:c.updatedAt,...body}});
     assert.equal((await editCategory({parentId:c.id})).status,409);
     c=await json(await editCategory({}));assert.equal(c.name,'Renamed admin category');
-    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=','base64');
+    const png=await sharp({create:{width:1600,height:1000,channels:4,background:{r:10,g:100,b:180,alpha:.9}}}).png().toBuffer();
     function upload(data,type,cookies=cookie){const form=new FormData();form.append('image',new Blob([data],{type}),'test-image');return fetch(base+'/admin/media',{method:'POST',headers:{Cookie:cookies,Origin:origin,'X-OfficeStore-Request':'1'},body:form});}
     assert.equal((await upload(png,'image/png','')).status,401);
     assert.equal((await upload('<svg xmlns="http://www.w3.org/2000/svg"></svg>','image/svg+xml')).status,400);
     const media=await json(await upload(png,'image/png'),201);mediaId=media.url.split('/').pop();
     assert.equal((await json(await upload(png,'image/png'),201)).url,media.url);
-    const fetched=await fetch(base.replace('/api/v1','')+media.url);assert.equal(fetched.status,200);assert.equal(fetched.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await fetched.arrayBuffer()),png);
+    const fetched=await fetch(base.replace('/api/v1','')+media.url);assert.equal(fetched.status,200);assert.equal(fetched.headers.get('content-type'),'image/webp');const optimized=Buffer.from(await fetched.arrayBuffer());const info=await sharp(optimized).metadata();assert.equal(info.format,'webp');assert.equal(info.width,1200);assert.equal(info.height,750);assert.equal(media.width,1200);assert.equal(media.height,750);assert.equal(media.sizeBytes,optimized.length);assert.equal(media.mime,'image/webp');
     const item={sku:'ADMIN-'+tag,slug:'admin-'+tag,name:'Admin test block',categoryId:c.id,description:'Test',priceMinor:12500,oldPriceMinor:null,onHand:8,minQuantity:2,quantityStep:2,packSize:12,unitLabel:'block',visualKey:'water',images:[{url:media.url,alt:'Test'}],specifications:[],badge:'',isActive:true,isFeatured:false};
     assert.equal((await call('/admin/products',{method:'POST',body:{...item,minQuantity:3}})).status,400);
     assert.equal((await call('/admin/products',{method:'POST',body:{...item,images:[{url:'javascript:alert(1)'}]}})).status,400);

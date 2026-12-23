@@ -7,6 +7,7 @@ const Btn=({children,...props})=><button type="button" className="osadm-btn osad
 
 export function ImageFields({urls,setUrls,uploading,setUploading,onExpired,onError}){
   const {t}=useAdminLanguage();
+  const [uploadInfo,setUploadInfo]=useState({});
   const links=urls.split('\n').map(s=>s.trim()).filter(Boolean);
   async function upload(e){
     const files=Array.from(e.target.files||[]);e.target.value='';
@@ -15,14 +16,14 @@ export function ImageFields({urls,setUrls,uploading,setUploading,onExpired,onErr
     if(files.some(f=>f.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))){onError('Invalid image. Choose a supported JPEG, PNG or WebP under 5 MB.');return;}
     setUploading(true);onError('');
     try{
-      for(const file of files){const data=await adminApi.uploadImage(file);setUrls(prior=>[...new Set([...prior.split('\n').map(s=>s.trim()).filter(Boolean),data.url])].join('\n'));}
+      for(const file of files){const data=await adminApi.uploadImage(file);if(data.mime==='image/webp')setUploadInfo(prior=>({...prior,[data.url]:data}));setUrls(prior=>[...new Set([...prior.split('\n').map(s=>s.trim()).filter(Boolean),data.url])].join('\n'));}
     }catch(err){if(err.status===401)onExpired();else onError(adminError(err));}
     finally{setUploading(false);}
   }
   return <div className="osadm-span osadm-image-fields">
     <label>{t('Choose images')}<input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={upload} disabled={uploading||links.length>=8}/></label>
-    <p className="osadm-note">{uploading?t('Uploading…'):t('JPEG, PNG or WebP, up to 5 MB each. Save the product to publish the selected images.')}</p>
-    <div className="osadm-image-list">{links.map((url,i)=><div key={i} className="osadm-image"><img src={/^(https:\/\/|\/assets\/|\/api\/v1\/media\/)/i.test(url)?url:undefined} alt="" loading="lazy"/><Btn disabled={uploading} onClick={()=>setUrls(links.filter((_,j)=>j!==i).join('\n'))}>{t('Remove image')}</Btn></div>)}</div>
+    <p className="osadm-note">{uploading?t('Optimizing and uploading…'):t('JPEG, PNG or WebP up to 5 MB each. New uploads are automatically optimized to WebP, up to 1200 px, without cropping. Save the product to publish the images.')}</p>
+    <div className="osadm-image-list">{links.map((url,i)=><div key={i} className="osadm-image"><img src={/^(https:\/\/|\/assets\/|\/api\/v1\/media\/)/i.test(url)?url:undefined} alt="" loading="lazy"/>{uploadInfo[url]&&Number.isFinite(uploadInfo[url].sizeBytes)&&<small className="osadm-image-meta">{t('{width} × {height} px · {size} KB · WebP',{width:uploadInfo[url].width,height:uploadInfo[url].height,size:Math.ceil(uploadInfo[url].sizeBytes/1024)})}</small>}<Btn disabled={uploading} onClick={()=>setUrls(links.filter((_,j)=>j!==i).join('\n'))}>{t('Remove image')}</Btn></div>)}</div>
     <label>{t('Image URLs (one per line)')}<textarea name="images" rows={3} value={urls} onChange={e=>setUrls(e.target.value)} readOnly={uploading}/></label>
   </div>;
 }

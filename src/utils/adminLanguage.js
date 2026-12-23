@@ -1,5 +1,11 @@
 // UI-only translations. Product and customer data are not translated.
 export const adminTranslations={
+'Optimizing and uploading…':'Օպտիմալացվում և վերբեռնվում է…',
+'JPEG, PNG or WebP up to 5 MB each. New uploads are automatically optimized to WebP, up to 1200 px, without cropping. Save the product to publish the images.':'JPEG, PNG կամ WebP՝ մինչև 5 ՄԲ։ Նոր նկարներն ավտոմատ փոխակերպվում են WebP-ի՝ մինչև 1200 px, առանց կտրման։ Հրապարակելու համար պահպանեք ապրանքը։',
+'{width} × {height} px · {size} KB · WebP':'{width} × {height} px · {size} ԿԲ · WebP',
+'Invalid image. Choose a valid still JPEG, PNG or WebP up to 5 MB and 32 megapixels.':'Սխալ նկար։ Ընտրեք չանիմացված JPEG, PNG կամ WebP՝ մինչև 5 ՄԲ և 32 մեգապիքսել։',
+'Image optimization is busy. Please try again in a moment.':'Նկարների օպտիմալացումը զբաղված է։ Փորձեք նորից մի փոքր անց։',
+
 'Maximum 8 images per product.':'Մեկ ապրանքին՝ առավելագույնը 8 նկար։','Image URLs (one per line)':'Նկարների հղումներ (մեկը՝ յուրաքանչյուր տողում)','Preview successful. No changes saved yet.':'Ստուգումը հաջող է։ Փոփոխությունները դեռ չեն պահպանվել։',
 'Administration':'Կառավարման համակարգ','Dashboard':'Ամփոփում','Products':'Ապրանքներ','Categories':'Կատեգորիաներ','Orders':'Պատվերներ','Activity log':'Գործողությունների պատմություն','Inventory history':'Պահեստի պատմություն',
 'Pending confirmation':'Սպասում է հաստատման','Confirmed':'Հաստատված','Processing':'Հավաքվում է','Out for delivery':'Առաքվում է','Delivered':'Առաքված','Cancelled':'Չեղարկված','Unpaid':'Չվճարված','Paid':'Վճարված','Authorized':'Հաստատված','Failed':'Ձախողված','Refunded':'Վերադարձված','Cash':'Կանխիկ','Bank transfer':'Բանկային փոխանցում','Card':'Քարտ','Confirm order':'Հաստատել պատվերը','Start processing':'Սկսել հավաքումը','Dispatch order':'Հանձնել առաքման','Mark delivered':'Նշել առաքված','Product created':'Ապրանք է ստեղծվել','Product updated':'Ապրանք է փոփոխվել','Category created':'Կատեգորիա է ստեղծվել','Category updated':'Կատեգորիա է փոփոխվել','Order status changed':'Պատվերի կարգավիճակ','Order cancelled':'Պատվերը չեղարկվել է','Payment recorded':'Վճարում է գրանցվել','Image uploaded':'Նկար է վերբեռնվել',

@@ -9,7 +9,7 @@
     "build": "npm run db:generate && tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "dev": "npm run build && npm start",
-    "test": "npm run build && node --test tests/health.test.cjs",
+    "test": "npm run build && node --test tests/health.test.cjs tests/media.test.cjs",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
@@ -29,7 +29,8 @@
     "dotenv": "18.0.10",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

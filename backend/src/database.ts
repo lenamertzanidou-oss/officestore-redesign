@@ -25,10 +25,12 @@ export class DatabaseService implements OnModuleDestroy {
           AND to_regclass('public.recurring_order_runs') IS NOT NULL
           AND to_regclass('public.sessions') IS NOT NULL
           AND to_regclass('public.admin_sessions') IS NOT NULL
-          AND to_regclass('public.admin_audits') IS NOT NULL AS migrated`;
+          AND to_regclass('public.admin_audits') IS NOT NULL
+          AND to_regclass('public.catalog_media') IS NOT NULL
+          AND to_regclass('public.inventory_movements') IS NOT NULL AS migrated`;
       if (!schema?.migrated) return 'migration_required';
       const [migration] = await this.client.$queryRaw<Array<{ applied: boolean }>>`
-        SELECT count(DISTINCT migration_name) = 6 AS applied FROM "_prisma_migrations" WHERE migration_name IN ('202612220001_initial_store', '202612220002_customer_auth', '202612220003_catalog', '202612230004_quantity_rules', '202612230005_orders', '202612230006_admin')
+        SELECT count(DISTINCT migration_name) = 7 AS applied FROM "_prisma_migrations" WHERE migration_name IN ('202612220001_initial_store', '202612220002_customer_auth', '202612220003_catalog', '202612230004_quantity_rules', '202612230005_orders', '202612230006_admin','202612230007_catalog_management')
           AND finished_at IS NOT NULL AND rolled_back_at IS NULL`;
       return migration?.applied ? 'ok' : 'migration_required';
     } catch {

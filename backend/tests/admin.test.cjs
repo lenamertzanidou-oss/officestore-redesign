@@ -13,7 +13,7 @@ const target=new URL(url);
 if(!['localhost','127.0.0.1','[::1]'].includes(target.hostname)||target.pathname!=='/officestore_test')throw new Error('Admin tests require local officestore_test');
 test('admin isolation, catalog edits, stock reservations, audited order lifecycle',async()=>{
   const db=createDatabaseClient(url),app=await createApp(readConfig({DATABASE_URL:url}),true),tag=randomUUID();
-  let admin,customer,c,product;const orderIds=[];
+  let admin,customer,c,product,mediaId;const orderIds=[];
   const pwd='test-password-'+tag,email='admin-'+tag+'@example.test',origin='http://127.0.0.1:5173';
   try{
     const pass=await hashPassword(pwd);
@@ -36,14 +36,35 @@ test('admin isolation, catalog edits, stock reservations, audited order lifecycl
     assert.equal((await call('/admin/me',{cookies:'os_admin_session='+token})).status,401);
     const dashboard=await call('/admin/dashboard');assert.equal(dashboard.headers.get('cache-control'),'no-store');await json(dashboard);
     c=await json(await call('/admin/categories',{method:'POST',body:{slug:'admin-'+tag,name:'Admin test category',parentId:null}}),201);
-    const item={sku:'ADMIN-'+tag,slug:'admin-'+tag,name:'Admin test block',categoryId:c.id,description:'Test',priceMinor:12500,oldPriceMinor:null,onHand:8,minQuantity:2,quantityStep:2,packSize:12,unitLabel:'block',visualKey:'water',images:[{url:'https://example.test/product.png',alt:'Test'}],specifications:[],badge:'',isActive:true,isFeatured:false};
+    const editCategory=(body)=>call('/admin/categories/'+c.id,{method:'PATCH',body:{name:'Renamed admin category',parentId:null,isActive:true,expectedUpdatedAt:c.updatedAt,...body}});
+    assert.equal((await editCategory({parentId:c.id})).status,409);
+    c=await json(await editCategory({}));assert.equal(c.name,'Renamed admin category');
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=','base64');
+    function upload(data,type,cookies=cookie){const form=new FormData();form.append('image',new Blob([data],{type}),'test-image');return fetch(base+'/admin/media',{method:'POST',headers:{Cookie:cookies,Origin:origin,'X-OfficeStore-Request':'1'},body:form});}
+    assert.equal((await upload(png,'image/png','')).status,401);
+    assert.equal((await upload('<svg xmlns="http://www.w3.org/2000/svg"></svg>','image/svg+xml')).status,400);
+    const media=await json(await upload(png,'image/png'),201);mediaId=media.url.split('/').pop();
+    assert.equal((await json(await upload(png,'image/png'),201)).url,media.url);
+    const fetched=await fetch(base.replace('/api/v1','')+media.url);assert.equal(fetched.status,200);assert.equal(fetched.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await fetched.arrayBuffer()),png);
+    const item={sku:'ADMIN-'+tag,slug:'admin-'+tag,name:'Admin test block',categoryId:c.id,description:'Test',priceMinor:12500,oldPriceMinor:null,onHand:8,minQuantity:2,quantityStep:2,packSize:12,unitLabel:'block',visualKey:'water',images:[{url:media.url,alt:'Test'}],specifications:[],badge:'',isActive:true,isFeatured:false};
     assert.equal((await call('/admin/products',{method:'POST',body:{...item,minQuantity:3}})).status,400);
     assert.equal((await call('/admin/products',{method:'POST',body:{...item,images:[{url:'javascript:alert(1)'}]}})).status,400);
     assert.equal((await call('/admin/products',{method:'POST',body:item,protect:false})).status,403);
     product=await json(await call('/admin/products',{method:'POST',body:item}),201);
     assert.equal(product.isDemo,true);assert.equal(product.inventory.onHand,8);
     const listing=await json(await call('/admin/products?q='+encodeURIComponent(item.sku)));assert.equal(listing.total,1);assert.equal(listing.items[0].id,product.id);
-    const publicProduct=await json(await call('/catalog/products/'+item.slug,{cookies:''}));assert.equal(publicProduct.packSize,12);assert.equal(publicProduct.stock,8);
+    const publicProduct=await json(await call('/catalog/products/'+item.slug,{cookies:''}));assert.equal(publicProduct.packSize,12);assert.equal(publicProduct.stock,8);assert.equal(publicProduct.images[0].url,media.url);
+    const exported=await json(await call('/admin/products/export'));assert.ok(exported.items.some(p=>p.id===product.id&&p.category.slug===c.slug));
+    const {categoryId,...csvItem}=item;
+    const row={mode:'update',categorySlug:c.slug,product:{...csvItem,name:'Imported block',expectedUpdatedAt:product.updatedAt,expectedOnHand:8}};
+    const importBatch=(rows,preview)=>call('/admin/products/import',{method:'POST',body:{rows,preview}});
+    const preview=await json(await importBatch([row],true));assert.equal(preview.preview,true);
+    assert.equal((await db.product.findUnique({where:{id:product.id}})).name,item.name);
+    const invalid=await json(await importBatch([row,row],false),400);assert.equal(invalid.row,3);
+    assert.equal((await db.product.findUnique({where:{id:product.id}})).name,item.name);
+    await json(await importBatch([row],false));
+    product=(await json(await call('/admin/products?q='+encodeURIComponent(item.sku)))).items[0];assert.equal(product.name,'Imported block');
+    assert.equal((await importBatch([row],false)).status,400);
     let deliveryDate;for(let i=0;i<40;i++){const d=new Date(Date.now()+i*86400000).toISOString().slice(0,10);if(deliveryDateAllowed(d)){deliveryDate=d;break;}}
     const createOrder=async()=>{const o=await json(await call('/orders',{method:'POST',cookies:'',body:{customerId:null,idempotencyKey:randomUUID(),firstName:'Demo',lastName:'Buyer',phone:'099000000',address:'Test',city:'Երևան',deliveryDate,paymentMethod:'cash',expectedTotalMinor:85000,lines:[{id:product.id,quantity:2,expectedUnitPriceMinor:12500,expectedPackSize:12}]}}));orderIds.push(o.id);return o;};
     const first=await createOrder(),second=await createOrder();
@@ -65,6 +86,11 @@ test('admin isolation, catalog edits, stock reservations, audited order lifecycl
     let stock=await db.inventory.findUnique({where:{productId:product.id}});assert.equal(stock.onHand,8);assert.equal(stock.reserved,2);
     const other=await action(await getOrder(second.id),'cancel');assert.equal(other.status,'CANCELLED');assert.equal(other.paymentStatus,'CANCELLED');
     stock=await db.inventory.findUnique({where:{productId:product.id}});assert.equal(stock.onHand,8);assert.equal(stock.reserved,0);
+    assert.equal((await call('/admin/inventory-history',{cookies:''})).status,401);
+    const movements=await json(await call('/admin/inventory-history?q='+encodeURIComponent(item.sku)));
+    assert.equal(movements.items.filter(m=>m.reason==='ORDER_RESERVED').length,2);
+    assert.ok(movements.items.some(m=>m.reason==='ORDER_DELIVERED'&&m.onHandBefore===10&&m.onHandAfter===8));
+    assert.ok(movements.items.some(m=>m.reason==='ORDER_CANCELLED'&&m.reservedAfter===0));
     const audits=await json(await call('/admin/audit'));assert.ok(audits.filter(a=>a.actor.email===email).length>=9);
     await assert.rejects(resetAdminPassword(db,customer.email,'new-secure-test-password'),/No active administrator/);
     assert.equal((await db.user.findUnique({where:{id:customer.id}})).passwordHash,pass);
@@ -77,7 +103,8 @@ test('admin isolation, catalog edits, stock reservations, audited order lifecycl
   }finally{
     if(orderIds.length){await db.payment.deleteMany({where:{orderId:{in:orderIds}}});await db.orderLine.deleteMany({where:{orderId:{in:orderIds}}});await db.order.deleteMany({where:{id:{in:orderIds}}});}
     if(admin)await db.adminAudit.deleteMany({where:{actorId:admin.id}});
-    if(product){await db.inventory.deleteMany({where:{productId:product.id}});await db.product.delete({where:{id:product.id}});}
+    if(product){await db.inventory.deleteMany({where:{productId:product.id}});await db.product.delete({where:{id:product.id}});await db.inventoryMovement.deleteMany({where:{productId:product.id}});}
+    if(mediaId)await db.catalogMedia.deleteMany({where:{id:mediaId}});
     if(c)await db.category.delete({where:{id:c.id}});
     if(admin||customer)await db.user.deleteMany({where:{id:{in:[admin?.id,customer?.id].filter(Boolean)}}});
     await app.close();await db.$disconnect();

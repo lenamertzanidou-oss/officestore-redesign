@@ -1,9 +1,11 @@
-import {Body,ConflictException,Controller,Get,Header,HttpCode,NotFoundException,Param,Patch,Post,Query,Req,Res,ServiceUnavailableException} from '@nestjs/common';
+import {BadRequestException,HttpException,Body,ConflictException,Controller,Get,Header,HttpCode,NotFoundException,Param,Patch,Post,Query,Req,Res,ServiceUnavailableException} from '@nestjs/common';
 import {AdminAuth} from './admin-auth';
 import {Request} from './auth';
 import {badInput,record,text} from './auth-validation';
 import {DatabaseService} from './database';
 import {Prisma,OrderStatus} from './generated/prisma/client';
+import {mediaPath} from './media';
+import {stockContext} from './inventory-history';
 
 const MAX=2147483647;
 const fail=(code:string):never=>{throw new ConflictException({code});};
@@ -16,6 +18,7 @@ const steps:Partial<Record<OrderStatus,OrderStatus>>={PENDING:'CONFIRMED',CONFIR
 const visuals=['water','coffee','tea','sweet','sugar','paper','stationery','notebook','household','cup','dispenser'];
 function imageUrl(v:unknown){
   const s=text(v,2048);
+  if(mediaPath.test(s))return s;
   if(/^\/assets\/[A-Za-z0-9_./-]+$/.test(s)&&!s.includes('..'))return s;
   try{const u=new URL(s);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href;}catch{}
   return badInput();
@@ -32,7 +35,7 @@ function productInput(body:unknown,create:boolean){
   const data={sku,slug:slug(b.slug),name:text(b.name,200),categoryId:text(b.categoryId,100),description:text(b.description,4000,false,true)||null,priceMinor,oldPriceMinor,minQuantity,quantityStep,packSize,unitLabel:text(b.unitLabel,100,false)||null,visualKey,badge:text(b.badge,50,false)||null,specifications:b.specifications.map(s=>text(s,200)),isActive:boolean(b.isActive),isFeatured:boolean(b.isFeatured)};
   return {data,images,onHand:integer(b.onHand),expectedUpdatedAt:create?null:text(b.expectedUpdatedAt,40),expectedOnHand:create?null:integer(b.expectedOnHand)};
 }
-const productInclude={category:{select:{id:true,name:true}},inventory:{select:{onHand:true,reserved:true}},images:{orderBy:{position:'asc' as const},select:{url:true,alt:true}}} as const;
+const productInclude={category:{select:{id:true,name:true,slug:true}},inventory:{select:{onHand:true,reserved:true}},images:{orderBy:{position:'asc' as const},select:{url:true,alt:true}}} as const;
 const orderInclude={lines:true,payments:{select:{id:true,status:true,method:true,amountMinor:true}}} as const;
 type AdminOrder=Prisma.OrderGetPayload<{include:typeof orderInclude}>;
 function orderView(o:AdminOrder){
@@ -68,12 +71,25 @@ export class AdminService{
     ],{isolationLevel:'RepeatableRead'});
     return {products,active,orders,pending,customers,lowStock:inventory[0]?.low||0,recent:recent.map(orderView)};
   }
-  async categories(){return this.db().category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}],select:{id:true,name:true,slug:true,parentId:true,isActive:true}});}
+  async categories(){return this.db().category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}],select:{id:true,name:true,slug:true,parentId:true,isActive:true,updatedAt:true}});}
   async createCategory(actor:string,body:unknown){
     const b=record(body,['slug','name','parentId']);const data={slug:slug(b.slug),name:text(b.name,150),parentId:b.parentId===null?null:text(b.parentId,100),isActive:true};
     return this.tx(async tx=>{
       if(data.parentId&&!await tx.category.findFirst({where:{id:data.parentId,isActive:true}}))fail('CATEGORY_UNAVAILABLE');
       const c=await tx.category.create({data});await this.audit(tx,actor,'CATEGORY_CREATED',c.id,{slug:c.slug});return c;
+    });
+  }
+  async updateCategory(actor:string,id:string,body:unknown){
+    const b=record(body,['name','parentId','isActive','expectedUpdatedAt']);
+    const name=text(b.name,150),parentId=b.parentId===null?null:text(b.parentId,100),isActive=boolean(b.isActive),expected=text(b.expectedUpdatedAt,40);
+    return this.tx(async tx=>{
+      const rows=await tx.category.findMany({select:{id:true,parentId:true,isActive:true,name:true,slug:true,updatedAt:true}}),map=new Map(rows.map(c=>[c.id,c]));
+      const current=map.get(id);if(!current)throw new NotFoundException({code:'CATEGORY_UNAVAILABLE'});
+      if(current.updatedAt.toISOString()!==expected)fail('STALE_EDIT');
+      const seen=new Set([id]);let next=parentId;
+      while(next){if(seen.has(next))fail('CATEGORY_CYCLE');seen.add(next);const parent=map.get(next);if(!parent||!parent.isActive)fail('CATEGORY_UNAVAILABLE');next=parent!.parentId;}
+      const c=await tx.category.update({where:{id},data:{name,parentId,isActive,...(name!==current.name?{shortName:null}:{}),updatedAt:new Date(Math.max(Date.now(),current.updatedAt.getTime()+1))}});
+      await this.audit(tx,actor,'CATEGORY_UPDATED',id,{slug:c.slug,active:c.isActive,parentId:c.parentId});return c;
     });
   }
   async products(q:Record<string,unknown>){
@@ -84,8 +100,13 @@ export class AdminService{
     return {total,items,page,pageSize:30};
   }
   async saveProduct(actor:string,body:unknown,id?:string){
-    const {data,images,onHand,expectedUpdatedAt,expectedOnHand}=productInput(body,!id);
-    return this.tx(async tx=>{
+    return this.tx(tx=>this.saveProductTx(tx,actor,body,id,'PRODUCT_EDIT'));
+  }
+  private async saveProductTx(tx:Prisma.TransactionClient,actor:string,body:unknown,id:string|undefined,reason:string){
+      const {data,images,onHand,expectedUpdatedAt,expectedOnHand}=productInput(body,!id);
+      const imageIds=Array.from(new Set(images.filter(i=>mediaPath.test(i.url)).map(i=>i.url.split('/').pop()!)));
+      if(imageIds.length&&await tx.catalogMedia.count({where:{id:{in:imageIds}}})!==imageIds.length)fail('IMAGE_NOT_FOUND');
+      await stockContext(tx,reason,data.sku,actor);
       const categories=await tx.category.findMany({select:{id:true,parentId:true,isActive:true}}),map=new Map(categories.map(c=>[c.id,c]));
       let c=map.get(data.categoryId); if(!c)fail('CATEGORY_UNAVAILABLE');
       if(data.isActive){const seen=new Set<string>();while(c){if(!c.isActive||seen.has(c.id))fail('CATEGORY_UNAVAILABLE');seen.add(c.id);if(!c.parentId)break;c=map.get(c.parentId);if(!c)fail('CATEGORY_UNAVAILABLE');}}
@@ -100,7 +121,46 @@ export class AdminService{
       if(onHand<(prior.inventory?.reserved||0))fail('STOCK_BELOW_RESERVED');
       const p=await tx.product.update({where:{id},data:{...data,images:{deleteMany:{},create:images},inventory:{upsert:{create:{onHand},update:{onHand}}}},include:productInclude});
       await this.audit(tx,actor,'PRODUCT_UPDATED',id,{sku:p.sku,previousPriceMinor:prior.priceMinor,priceMinor:p.priceMinor,previousOnHand:prior.inventory?.onHand||0,onHand,active:p.isActive,minQuantity:p.minQuantity,quantityStep:p.quantityStep,packSize:p.packSize});return p;
-    });
+  }
+  async exportProducts(){
+    const items=await this.db().product.findMany({orderBy:[{sku:'asc'}],take:2001,include:productInclude});
+    if(items.length>2000)throw new BadRequestException({code:'EXPORT_TOO_LARGE'});
+    return {items};
+  }
+  async importProducts(actor:string,body:unknown){
+    const input=record(body,['rows','preview']);const preview=boolean(input.preview);
+    if(!Array.isArray(input.rows)||input.rows.length<1||input.rows.length>100)badInput();
+    const rows=input.rows as unknown[];
+    // Preview runs the same transaction and explicitly rolls it back; no rows/audits/movements persist.
+    class PreviewRollback extends Error{constructor(readonly result:unknown){super('preview rollback');}}
+    try{return await this.tx(async tx=>{
+      const seen=new Set<string>(),results=[];
+      for(const [index,raw] of rows.entries()){
+        try{
+          const row=record(raw,['mode','categorySlug','product']);
+          if(row.mode!=='create'&&row.mode!=='update')badInput();
+          const category=await tx.category.findUnique({where:{slug:slug(row.categorySlug)},select:{id:true}});
+          if(!category)fail('CATEGORY_UNAVAILABLE');
+          const product=record(row.product,['sku','slug','name','description','priceMinor','oldPriceMinor','onHand','minQuantity','quantityStep','packSize','unitLabel','visualKey','images','specifications','badge','isActive','isFeatured','expectedUpdatedAt','expectedOnHand']);
+          const sku=text(product.sku,100);if(seen.has(sku))fail('DUPLICATE_CODE');seen.add(sku);
+          const existing=await tx.product.findUnique({where:{sku},select:{id:true}});
+          if((row.mode==='create'&&existing)||(row.mode==='update'&&!existing))fail('STALE_EDIT');
+          const p=await this.saveProductTx(tx,actor,{...product,categoryId:category!.id},existing?.id,'PRODUCT_IMPORT');
+          results.push({row:index+2,sku:p.sku,action:row.mode});
+        }catch(e){
+          if(e instanceof HttpException){const response=e.getResponse() as {code?:string};throw new BadRequestException({code:'IMPORT_ROW_FAILED',row:index+2,reason:response.code||'INVALID_INPUT'});}
+          if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')throw new BadRequestException({code:'IMPORT_ROW_FAILED',row:index+2,reason:'DUPLICATE_CODE'});
+          throw e;
+        }
+      }
+      const result={preview,items:results};if(preview)throw new PreviewRollback(result);return result;
+    });}catch(e){if(e instanceof PreviewRollback)return e.result;throw e;}
+  }
+  async inventoryHistory(q:Record<string,unknown>){
+    record(q,['q','page']);const page=queryPage(q.page),match=text(q.q,150,false);
+    const where:Prisma.InventoryMovementWhereInput=match?{OR:[{sku:{contains:match,mode:'insensitive'}},{name:{contains:match,mode:'insensitive'}}]}:{};
+    const [total,items]=await this.db().$transaction([this.db().inventoryMovement.count({where}),this.db().inventoryMovement.findMany({where,orderBy:{id:'desc'},skip:(page-1)*30,take:30})],{isolationLevel:'RepeatableRead'});
+    return {total,items:items.map(i=>({...i,id:i.id.toString()})),page,pageSize:30};
   }
   async orders(q:Record<string,unknown>){
     record(q,['q','status','page']);const page=queryPage(q.page),match=text(q.q,100,false),status=text(q.status,30,false);
@@ -125,6 +185,7 @@ export class AdminService{
         if(action==='advance'){const target=steps[o.status];if(!target)fail('ORDER_TRANSITION_REJECTED');next=target!;}
         else {if(!['PENDING','CONFIRMED','PROCESSING'].includes(o.status)||payment.status!=='PENDING')fail('ORDER_TRANSITION_REJECTED');next='CANCELLED';}
         if(next==='CANCELLED'||next==='DELIVERED'){
+          await stockContext(tx,next==='DELIVERED'?'ORDER_DELIVERED':'ORDER_CANCELLED',o.orderNumber,actor);
           for(const l of [...o.lines].sort((a,b)=>(a.productId||'').localeCompare(b.productId||''))){
             if(!l.productId)fail('ORDER_STOCK_CONFLICT');
             const n=next==='DELIVERED'?await tx.$executeRaw`UPDATE "inventory" SET "reserved"="reserved"-${l.quantity},"onHand"="onHand"-${l.quantity},"updatedAt"=now() WHERE "productId"=${l.productId} AND "reserved">=${l.quantity} AND "onHand">=${l.quantity}`:await tx.$executeRaw`UPDATE "inventory" SET "reserved"="reserved"-${l.quantity},"updatedAt"=now() WHERE "productId"=${l.productId} AND "reserved">=${l.quantity}`;
@@ -154,6 +215,10 @@ export class AdminController{
   @Header('Cache-Control','no-store') @Get('products') async products(@Req() req:Request,@Query() query:Record<string,unknown>){await this.auth.me(req);return this.admin.products(query);}
   @Header('Cache-Control','no-store') @Post('products') async createProduct(@Req() req:Request,@Body() body:unknown){this.auth.protect(req);return this.admin.saveProduct((await this.auth.me(req)).id,body);}
   @Header('Cache-Control','no-store') @Patch('products/:id') async updateProduct(@Req() req:Request,@Param('id') id:string,@Body() body:unknown){this.auth.protect(req);return this.admin.saveProduct((await this.auth.me(req)).id,body,id);}
+  @Header('Cache-Control','no-store') @Patch('categories/:id') async updateCategory(@Req() req:Request,@Param('id') id:string,@Body() body:unknown){this.auth.protect(req);return this.admin.updateCategory((await this.auth.me(req)).id,id,body);}
+  @Header('Cache-Control','no-store') @Get('products/export') async exportProducts(@Req() req:Request){await this.auth.me(req);return this.admin.exportProducts();}
+  @Header('Cache-Control','no-store') @Post('products/import') @HttpCode(200) async importProducts(@Req() req:Request,@Body() body:unknown){this.auth.protect(req);return this.admin.importProducts((await this.auth.me(req)).id,body);}
+  @Header('Cache-Control','no-store') @Get('inventory-history') async inventoryHistory(@Req() req:Request,@Query() query:Record<string,unknown>){await this.auth.me(req);return this.admin.inventoryHistory(query);}
   @Header('Cache-Control','no-store') @Get('orders') async orders(@Req() req:Request,@Query() query:Record<string,unknown>){await this.auth.me(req);return this.admin.orders(query);}
   @Header('Cache-Control','no-store') @Post('orders/:id/action') @HttpCode(200) async action(@Req() req:Request,@Param('id') id:string,@Body() body:unknown){this.auth.protect(req);return this.admin.changeOrder((await this.auth.me(req)).id,id,body);}
   @Header('Cache-Control','no-store') @Get('audit') async audit(@Req() req:Request){await this.auth.me(req);return this.admin.auditLog();}

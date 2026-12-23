@@ -1,10 +1,12 @@
 import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Query, ServiceUnavailableException } from '@nestjs/common';
 import { DatabaseService } from './database';
+import { mediaPath } from './media';
 
 const MAX_ROWS=2000;
 const VISUALS=new Set(['water','coffee','tea','sweet','sugar','paper','stationery','notebook','household','cup','dispenser']);
 const TONES=new Set(['blue','aqua','violet','amber','green','rose','indigo','mint','orange']);
 function imageUrl(value:string): string|null {
+  if(mediaPath.test(value))return value;
   if(/^\/assets\/[A-Za-z0-9_./%-]+$/.test(value)&&!value.includes('..')&&!value.includes('%'))return value;
   try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}
 }

@@ -4,6 +4,7 @@ import { CustomerAuth, Request } from './auth';
 import { badInput, record, text, email } from './auth-validation';
 import { DatabaseService } from './database';
 import { Prisma } from './generated/prisma/client';
+import {stockContext} from './inventory-history';
 
 const MAX_MONEY = 2147483647;
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -93,12 +94,14 @@ export class OrderService {
       const deliveryMinor=free?0:60000,totalMinor=subtotalMinor+deliveryMinor;
       if(totalMinor>MAX_MONEY)badInput();
       if(totalMinor!==data.expectedTotalMinor)conflict('PRICE_CHANGED');
+      const orderNumber='OS-'+randomBytes(8).toString('hex').toUpperCase();
+      await stockContext(tx,'ORDER_RESERVED',orderNumber);
       for(const l of lines){
         const updated=await tx.$executeRaw`UPDATE "inventory" SET "reserved"="reserved"+${l.quantity},"updatedAt"=now() WHERE "productId"=${l.productId} AND "onHand"-"reserved">=${l.quantity}`;
         if(updated!==1)conflict('OUT_OF_STOCK');
       }
       const contactSnapshot={...data.contact,...(profile?.customerType==='CORPORATE'?{organization:profile.organizationName,taxId:profile.taxId,legalAddress:profile.legalAddress}:{})};
-      const order=await tx.order.create({data:{orderNumber:'OS-'+randomBytes(8).toString('hex').toUpperCase(),customerId:userId,customerType:profile?.customerType||'PERSONAL',contactSnapshot,deliveryAddress:data.address,deliveryDate:new Date(data.deliveryDate+'T00:00:00Z'),paymentMethod:data.paymentMethod,subtotalMinor,deliveryMinor,totalMinor,idempotencyKey,requestHash,isDemo,lines:{create:lines},payments:{create:{method:data.paymentMethod,amountMinor:totalMinor}}},include});
+      const order=await tx.order.create({data:{orderNumber,customerId:userId,customerType:profile?.customerType||'PERSONAL',contactSnapshot,deliveryAddress:data.address,deliveryDate:new Date(data.deliveryDate+'T00:00:00Z'),paymentMethod:data.paymentMethod,subtotalMinor,deliveryMinor,totalMinor,idempotencyKey,requestHash,isDemo,lines:{create:lines},payments:{create:{method:data.paymentMethod,amountMinor:totalMinor}}},include});
       return summary(order);
     });
   }
@@ -114,6 +117,7 @@ export class OrderService {
       if(order.status!=='PENDING'||order.source!=='STOREFRONT'||!order.requestHash||order.payments.some(p=>p.status!=='PENDING'))conflict('ORDER_NOT_CANCELLABLE');
       const updated=await tx.order.updateMany({where:{id,status:'PENDING'},data:{status:'CANCELLED'}});
       if(updated.count!==1)conflict('ORDER_NOT_CANCELLABLE');
+      await stockContext(tx,'ORDER_CANCELLED',order.orderNumber);
       for(const l of [...order.lines].sort((a,b)=>(a.productId||'').localeCompare(b.productId||''))){
         if(!l.productId)conflict('ORDER_NOT_CANCELLABLE');
         const n=await tx.$executeRaw`UPDATE "inventory" SET "reserved"="reserved"-${l.quantity},"updatedAt"=now() WHERE "productId"=${l.productId} AND "reserved">=${l.quantity}`;

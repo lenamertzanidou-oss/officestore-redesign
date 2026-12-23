@@ -8,6 +8,7 @@ import { CatalogController, CatalogService } from './catalog';
 import { OrdersController, OrderService } from './orders';
 import { AdminController, AdminService } from './admin';
 import { AdminAuth } from './admin-auth';
+import {MediaController,MediaService,MediaAdminGuard} from './media';
 
 @Controller()
 class HealthController {
@@ -31,8 +32,8 @@ class AppModule {
   static register(config: ApiConfig): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountController, CatalogController, OrdersController, AdminController],
-      providers: [{ provide: DatabaseService, useFactory: () => new DatabaseService(config.databaseUrl) },
+      controllers: [HealthController, AuthController, AccountController, CatalogController, OrdersController, AdminController, MediaController],
+      providers: [MediaService,MediaAdminGuard,{ provide: DatabaseService, useFactory: () => new DatabaseService(config.databaseUrl) },
         { provide: AdminService, useFactory: (database: DatabaseService) => new AdminService(database), inject: [DatabaseService] },
         { provide: AdminAuth, useFactory: (database: DatabaseService, auth: CustomerAuth) => new AdminAuth(database, config, auth), inject: [DatabaseService, CustomerAuth] },
         { provide: OrderService, useFactory: (database: DatabaseService) => new OrderService(database), inject: [DatabaseService] },

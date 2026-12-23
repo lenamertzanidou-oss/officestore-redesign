@@ -23,7 +23,7 @@ Prefix /api/v1/catalog. GET / returns the snapshot with mode, categories, subcat
 
 Amounts are stored as integer minor units (100 per AMD) and exposed in AMD in the storefront DTO. Available stock equals on-hand minus reserved stock. Prices and quantities shown in the catalog are display data; checkout validates their current database values. Database constraints ensure minimum quantity and old-price validity. Images are optional HTTPS or local /assets URLs. No product ratings or expiring offers are synthesized.
 
-The snapshot is bounded to 2,000 active products and categories individually and rejects oversized requests instead of silently truncating. Move to server-side pagination and indexed search for large catalogs before launch. The API is read-only; admin/staff authorization, writes, image uploads, stock operations and audit logging are next phases. Production validation, inventory import and end-to-end browser verification remain necessary.
+The snapshot is bounded to 2,000 active products and categories individually and rejects oversized requests instead of silently truncating. Move to server-side pagination and indexed search for large catalogs before launch. The public catalog API is read-only; the separate authorized admin API supports edits, image uploads, CSV import/export and stock history. See ADMIN.md. Production validation, inventory import and end-to-end browser verification remain necessary.
 
 ## Sale quantities and blocks
 

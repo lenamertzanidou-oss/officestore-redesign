@@ -19,7 +19,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Test frontend data rules
-        run: node --test tests/account.test.mjs tests/account-api.test.mjs tests/catalog-api.test.mjs tests/dev-all.test.mjs tests/orders-api.test.mjs tests/admin-api.test.mjs
+        run: node --test tests/account.test.mjs tests/account-api.test.mjs tests/catalog-api.test.mjs tests/dev-all.test.mjs tests/orders-api.test.mjs tests/admin-api.test.mjs tests/admin-catalog.test.mjs
       - name: Build
         run: npm run build
 

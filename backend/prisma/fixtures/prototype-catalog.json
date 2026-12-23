@@ -233,7 +233,8 @@
         "0,5 լ × 12 հատ",
         "Բլոկով"
       ],
-      "visual": "water"
+      "visual": "water",
+      "packSize": 12
     },
     {
       "id": 3,
@@ -250,7 +251,8 @@
       "specs": [
         "0,33 լ × 12 հատ"
       ],
-      "visual": "water"
+      "visual": "water",
+      "packSize": 12
     },
     {
       "id": 4,
@@ -552,7 +554,8 @@
       "specs": [
         "6 լ × 2 հատ"
       ],
-      "visual": "water"
+      "visual": "water",
+      "packSize": 2
     }
   ]
 }

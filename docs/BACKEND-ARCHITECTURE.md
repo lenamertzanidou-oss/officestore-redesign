@@ -27,7 +27,7 @@ This branch begins a new independent application. The existing WordPress/WooComm
 ## API foundation acceptance criteria
 
 - Frontend command remains unchanged.
-- Local API returns HTTP 200 for `GET /api/v1/health` and identifies the service. This is liveness only, not database readiness. `GET /api/v1/ready` verifies the database connection and all three migrations.
+- Local API returns HTTP 200 for `GET /api/v1/health` and identifies the service. This is liveness only, not database readiness. `GET /api/v1/ready` verifies the database connection and all four migrations.
 - Unknown routes return 404. Exact local origins are allowlisted; CORS is not authentication.
 - API build and automated tests run independently of the storefront. No secret or actual customer data is committed.
 

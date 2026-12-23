@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useCatalog } from './CatalogContext';
-import { isPurchasable, reconcileCart } from '../utils/catalogApi';
+import { isPurchasable, isValidQuantity, quantityRules, reconcileCart } from '../utils/catalogApi';
 import { getDeliveryCalendar, getDeliveryOptions } from '../utils/deliverySchedule';
 
 const StoreContext = createContext(null);
@@ -43,21 +43,25 @@ export function StoreProvider({ children }) {
     if(JSON.stringify(next)!==JSON.stringify(cart)){setCart(next);setToast('Զամբյուղը թարմացվել է ըստ կատալոգի հասանելի քանակների։');}
   },[catalogStatus,products,cart]);
 
-  const addToCart = (product, quantity = 1) => {
+  const addToCart = (product, quantity = quantityRules(product).min) => {
     const currentProduct=products.find(p=>p.id===product?.id);
-    if(catalogStatus!=='ready'||!isPurchasable(currentProduct)){setToast('Ապրանքը տվյալ պահին հասանելի չէ։');return;}
-    const qty=Math.max(currentProduct.minQty||1,Math.floor(Number(quantity)||1));
-    if((cart.find(item=>item.id===currentProduct.id)?.quantity||0)+qty>currentProduct.stock){setToast('Պահեստում բավարար քանակ չկա։');return;}
+    if(catalogStatus!=='ready'||!isPurchasable(currentProduct)){setToast('Ապրանքը տվյալ պահին հասանելի չէ։');return false;}
+    if(!isValidQuantity(currentProduct,quantity)){setToast('Ընտրեք թույլատրելի քանակը։');return false;}
+    const currentQty=cartLines.find(line=>line.id===currentProduct.id)?.quantity||0;
+    if(!isValidQuantity(currentProduct,quantity,currentQty)){setToast('Պահեստում բավարար քանակ չկա։');return false;}
     setCart(current=>{
-      const found=current.find(item=>item.id===currentProduct.id);
-      if(found)return current.map(item=>item.id===currentProduct.id?{...item,quantity:Math.min(currentProduct.stock,item.quantity+qty)}:item);
-      return [...current,{id:currentProduct.id,quantity:Math.min(currentProduct.stock,qty)}];
+      const validCart=reconcileCart(current,products);
+      const found=validCart.find(item=>item.id===currentProduct.id);
+      if(!isValidQuantity(currentProduct,quantity,found?.quantity||0))return validCart;
+      if(found)return validCart.map(item=>item.id===currentProduct.id?{...item,quantity:item.quantity+quantity}:item);
+      return [...validCart,{id:currentProduct.id,quantity}];
     });
-    setToast(`«${currentProduct.name}» ավելացվեց զամբյուղ`);
+    setToast(`«${currentProduct.name}»՝ ${quantity} ${currentProduct.packSize>1?'բլոկ':'միավոր'} ավելացվեց զամբյուղ`);
+    return true;
   };
   const updateQty = (id, quantity) => {
     const p=products.find(item=>item.id===id);
-    if(catalogStatus!=='ready'||!isPurchasable(p)||!Number.isInteger(quantity)||quantity<(p.minQty||1)||quantity>p.stock)return;
+    if(catalogStatus!=='ready'||!isValidQuantity(p,quantity))return;
     setCart(current=>current.map(item=>item.id===id?{...item,quantity}:item));
   };
 

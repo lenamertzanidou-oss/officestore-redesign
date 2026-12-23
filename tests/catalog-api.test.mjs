@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchCatalog, isPurchasable, reconcileCart } from '../src/utils/catalogApi.js';
-const base={id:1,slug:'water',name:'Water',sku:'DEMO-1',price:100,oldPrice:null,stock:5,minQty:2,categoryPath:['water'],specs:[],images:[{url:'/assets/test.png',alt:'Water'}],createdAt:'2026-12-22T00:00:00Z'};
+import { fetchCatalog, isPurchasable, isValidQuantity, maxOrderQuantity, normalizeQuantity, quantityNotice, sellingUnit, reconcileCart } from '../src/utils/catalogApi.js';
+const base={id:1,slug:'water',name:'Water',sku:'DEMO-1',price:100,oldPrice:null,stock:5,minQty:2,quantityStep:1,packSize:1,categoryPath:['water'],specs:[],images:[{url:'/assets/test.png',alt:'Water'}],createdAt:'2026-12-22T00:00:00Z'};
 test('cart uses catalog stock, minimum quantity, exact IDs and merges duplicate lines',()=>{
   const products=[base,{...base,id:'real',stock:1,minQty:2},{...base,id:2,stock:0}];
   assert.equal(isPurchasable(products[1]),false);
@@ -18,5 +18,34 @@ test('catalog API refuses failed or malformed responses, preserves real data',as
     await assert.rejects(fetchCatalog(),/CATALOG_HTTP_503/);
     globalThis.fetch=async()=>({ok:true,json:async()=>({...data,products:[{...base,stock:-1}]})});
     await assert.rejects(fetchCatalog(),/CATALOG_INVALID_RESPONSE/);
+    for(const invalid of [{quantityStep:0},{quantityStep:3},{packSize:0}]){
+      globalThis.fetch=async()=>({ok:true,json:async()=>({...data,products:[{...base,...invalid}]})});
+      await assert.rejects(fetchCatalog(),/CATALOG_INVALID_RESPONSE/);
+    }
   } finally {globalThis.fetch=original;}
+});
+
+test('minimum order, selling increments, and remaining stock are enforced together',()=>{
+  const p={...base,minQty:6,quantityStep:3,stock:17};
+  assert.equal(maxOrderQuantity(p),15);
+  assert.equal(isValidQuantity(p,3),false);
+  assert.equal(isValidQuantity(p,6),true);
+  assert.equal(isValidQuantity(p,7),false);
+  assert.equal(isValidQuantity(p,12,6),false);
+  assert.equal(isValidQuantity(p,9,6),true);
+  assert.equal(normalizeQuantity(p,14),12);
+  assert.equal(normalizeQuantity(p,99),15);
+  assert.equal(normalizeQuantity(p,6,12),0);
+  assert.deepEqual(reconcileCart([{id:p.id,quantity:16}],[p]),[{id:p.id,quantity:15}]);
+  assert.deepEqual(reconcileCart([{id:p.id,quantity:6}],[{...p,stock:5}]),[]);
+});
+test('block quantity and price count whole sellable blocks, not individual contents',()=>{
+  const p={...base,minQty:1,quantityStep:1,packSize:12,stock:4,price:1920};
+  const [line]=reconcileCart([{id:p.id,quantity:2}],[p]);
+  assert.equal(line.quantity,2);
+  assert.equal(line.quantity*p.price,3840);
+  assert.equal(line.quantity*p.packSize,24);
+  assert.equal(sellingUnit(p),'բլոկ');
+  assert.match(quantityNotice(p),/12 հատ/);
+  assert.equal(isValidQuantity(p,3,2),false);
 });

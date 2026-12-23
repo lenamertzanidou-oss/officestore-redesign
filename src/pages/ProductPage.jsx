@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatPrice } from '../data/catalog';
 import { useCatalog } from '../context/CatalogContext';
-import { isPurchasable } from '../utils/catalogApi';
+import { isPurchasable, sellingUnit } from '../utils/catalogApi';
 import ProductVisual from '../components/ProductVisual';
 import ProductCard from '../components/ProductCard';
-import { Breadcrumbs, Quantity } from '../components/Common';
+import ProductPurchase from '../components/ProductPurchase';
+import { Breadcrumbs } from '../components/Common';
 import { Icon } from '../components/Icons';
 import { useStore } from '../context/StoreContext';
 
@@ -13,11 +14,10 @@ export default function ProductPage() {
   const { slug } = useParams();
   const {products,categories}=useCatalog();
   const product = products.find(p => p.slug === slug);
-  const [qty, setQty] = useState(product?.minQty || 1);
   const [photo,setPhoto]=useState(0);
-  useEffect(()=>{setQty(product?.minQty||1);setPhoto(0);},[product?.id,product?.minQty]);
+  useEffect(()=>{setPhoto(0);},[product?.id]);
   const [tab, setTab] = useState('details');
-  const { addToCart, wishlist, toggleWishlist } = useStore();
+  const { wishlist, toggleWishlist } = useStore();
   const related = useMemo(() => product ? products.filter(p => p.category === product.category && p.id !== product.id).slice(0,4) : [], [product,products]);
   if (!product) return <div className="container missing-product"><h1>Ապրանքը չի գտնվել</h1><Link className="btn btn-primary" to="/shop">Վերադառնալ խանութ</Link></div>;
   const category = categories.find(c => c.slug === product.category);
@@ -34,11 +34,10 @@ export default function ProductPage() {
         <div className="purchase-panel">
           <div className="product-detail-meta"><Link to={`/category/${product.category}`}>{category?.name}</Link><span>SKU {product.sku}</span></div>
           <h1>{product.name}</h1>
-          <div className="detail-price"><strong>{formatPrice(product.price)}</strong>{product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}</div>
+          <div className="detail-price"><strong>{formatPrice(product.price)}{product.packSize>1&&<small className="purchase-price-unit"> / բլոկ</small>}</strong>{product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}</div>
           <p className="detail-description">{product.description}</p>
-          <div className={`stock-line ${!isPurchasable(product) ? 'out' : ''}`}><span className="stock-dot"/>{isPurchasable(product) ? `Առկա է · ${product.stock} հատ պահեստում` : 'Ժամանակավորապես առկա չէ'}</div>
-          {product.minQty>1 && <div className="notice"><Icon name="info" size={18}/><span>Այս ապրանքի նվազագույն պատվերը՝ <strong>{product.minQty} հատ</strong>։</span></div>}
-          <div className="buy-row"><Quantity value={Math.min(qty,Math.max(product.minQty,product.stock))} onChange={setQty} min={product.minQty || 1} max={product.stock}/><button className="btn btn-primary btn-lg buy-btn" disabled={!isPurchasable(product)} onClick={() => addToCart(product, Math.min(qty,product.stock))}><Icon name="cart"/> {!isPurchasable(product)?'Սպառված է':'Ավելացնել զամբյուղ'}</button><button className={`icon-btn icon-btn-lg ${wished?'is-active':''}`} onClick={() => toggleWishlist(product.id)} aria-label="Ցանկ"><Icon name="heart"/></button></div>
+          <div className={`stock-line ${!isPurchasable(product) ? 'out' : ''}`}><span className="stock-dot"/>{isPurchasable(product) ? `Առկա է · ${product.stock} ${sellingUnit(product)} պահեստում` : 'Ժամանակավորապես առկա չէ'}</div>
+          <div className="buy-row purchase-detail-row"><ProductPurchase key={product.id} product={product} variant="detail"/><button className={`icon-btn icon-btn-lg ${wished?'is-active':''}`} onClick={() => toggleWishlist(product.id)} aria-label="Ցանկ"><Icon name="heart"/></button></div>
           <div className="delivery-card"><div><Icon name="truck"/><span><strong>{product.slug === 'aparan-water-18-9' ? 'Անվճար առաքում' : 'Առաքում՝ հաջորդ աշխատանքային օրը'}</strong><small>{product.slug === 'aparan-water-18-9' ? 'Այս ապրանքը զամբյուղում ունենալու դեպքում' : 'Երկուշաբթի–շաբաթ, ըստ հասանելիության'}</small></span></div><Link to="/delivery">Պայմաններ</Link></div>
           
         </div>

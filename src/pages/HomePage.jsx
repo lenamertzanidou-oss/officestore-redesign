@@ -9,7 +9,7 @@ import LimitedDealCard from '../components/LimitedDealCard';
 import { Icon } from '../components/Icons';
 import { SectionHeading } from '../components/Common';
 import { siteAssets } from '../data/siteAssets';
-import { useStore } from '../context/StoreContext';
+import ProductPurchase from '../components/ProductPurchase';
 
 const categoryOrder = ['water', 'coffee', 'stationery', 'household', 'sweets'];
 
@@ -35,7 +35,6 @@ function FilterPills({categories, value, onChange}) {
 }
 
 export default function HomePage() {
-  const { addToCart } = useStore();
   const {categories,products}=useCatalog();
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
@@ -73,7 +72,9 @@ export default function HomePage() {
           <div
             className="fig-hero fig-hero-premium"
             onMouseEnter={() => setHeroPaused(true)}
-            onMouseLeave={() => setHeroPaused(false)}
+            onMouseLeave={event => setHeroPaused(event.currentTarget.contains(document.activeElement))}
+            onFocus={() => setHeroPaused(true)}
+            onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&!event.currentTarget.matches(':hover'))setHeroPaused(false);}}
           >
             <div className="fig-hero-copy-premium">
               <small>ԱՌԱՔՈՒՄ · ԳՐԱՍԵՆՅԱԿ · ԱՄԵՆ ՕՐ</small>
@@ -113,18 +114,10 @@ export default function HomePage() {
                 <div className="fig-hero-slider-copy">
                   <Link className="fig-hero-slider-title" to={`/product/${activeHeroProduct.slug}`}>{activeHeroProduct.name}</Link>
                   <div className="fig-hero-slider-price">
-                    <strong>{formatPrice(activeHeroProduct.price)}</strong>
+                    <strong>{formatPrice(activeHeroProduct.price)}{activeHeroProduct.packSize>1&&<small className="purchase-price-unit"> / բլոկ</small>}</strong>
                     {activeHeroProduct.oldPrice && <del>{formatPrice(activeHeroProduct.oldPrice)}</del>}
                   </div>
-                  <button
-                    type="button"
-                    className="fig-hero-slider-add"
-                    disabled={!isPurchasable(activeHeroProduct)}
-                    onClick={() => addToCart(activeHeroProduct, activeHeroProduct.minQty || 1)}
-                  >
-                    <Icon name="cart" size={15}/>
-                    {!isPurchasable(activeHeroProduct) ? 'Սպառված է' : 'Ավելացնել զամբյուղ'}
-                  </button>
+                  <ProductPurchase key={activeHeroProduct.id} product={activeHeroProduct} variant="hero"/>
                 </div>
 
                 <div className="fig-hero-slider-dots" role="tablist" aria-label="Սլայդերի էջեր">

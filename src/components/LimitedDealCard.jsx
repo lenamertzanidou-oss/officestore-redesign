@@ -1,12 +1,10 @@
 import { Link } from 'react-router-dom';
 import ProductVisual from './ProductVisual';
-import { Icon } from './Icons';
+import ProductPurchase from './ProductPurchase';
 import { formatPrice } from '../data/catalog';
-import { isPurchasable } from '../utils/catalogApi';
-import { useStore } from '../context/StoreContext';
+import { sellingUnit } from '../utils/catalogApi';
 
 export default function LimitedDealCard({ product }) {
-  const { addToCart } = useStore();
   const available = product.stock;
   const badgeLabel = product.badge || '';
   const normalizedBadge = badgeLabel.toLocaleLowerCase('hy-AM');
@@ -28,17 +26,14 @@ export default function LimitedDealCard({ product }) {
       <div className="limited-deal-body">
         <Link className="limited-deal-title" to={`/product/${product.slug}`}>{product.name}</Link>
         <div className="limited-deal-price">
-          <strong>{formatPrice(product.price)}</strong>
+          <strong>{formatPrice(product.price)}{product.packSize>1&&<small className="purchase-price-unit"> / բլոկ</small>}</strong>
           {product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}
         </div>
 
-        <button className="limited-deal-add" disabled={!isPurchasable(product)} onClick={() => addToCart(product, product.minQty || 1)}>
-          <Icon name="cart" size={15}/>
-          <span>{!isPurchasable(product) ? 'Սպառված է' : 'Ավելացնել զամբյուղ'}</span>
-        </button>
+        <ProductPurchase key={product.id} product={product}/>
 
         <div className="limited-deal-divider"/>
-        <div className="limited-deal-stock"><span>Առկա է՝</span><strong>{available}</strong></div>
+        <div className="limited-deal-stock"><span>Առկա է՝</span><strong>{available} {sellingUnit(product)}</strong></div>
       </div>
     </article>
   );

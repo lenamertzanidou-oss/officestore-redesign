@@ -225,7 +225,7 @@ export default function CheckoutPage() {
                       <ProductVisual type={line.product.visual} image={line.product.images[0]?.url} alt={line.product.name}/>
                       <b>{line.quantity}</b>
                     </div>
-                    <div><strong>{line.product.name}</strong><span>{line.product.unit}</span></div>
+                    <div><strong>{line.product.name}</strong><span>{line.product.packSize>1?`${line.quantity} բլոկ × ${line.product.packSize} հատ`:line.product.unit}</span></div>
                     <em>{formatPrice(line.product.price*line.quantity)}</em>
                   </div>
                 ))}

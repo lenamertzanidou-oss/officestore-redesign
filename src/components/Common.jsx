@@ -48,12 +48,21 @@ export function OrderProgress({ step = 1 }) {
   );
 }
 
-export function Quantity({ value, onChange, min = 1, max = Infinity }) {
+export function Quantity({ value, onChange, min = 1, max = Infinity, step = 1, disabled = false, label = 'Քանակ', onValidityChange }) {
+  const [draft,setDraft]=useState(null);
+  const unavailable=disabled||max<min;
+  const shown=draft??String(value);
+  const valid=raw=>/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>=min&&Number(raw)<=max&&(Number(raw)-min)%step===0;
+  const commit=next=>{setDraft(null);onValidityChange?.(true);onChange(next);};
   return (
-    <div className="quantity" role="group" aria-label="Քանակ">
-      <button type="button" disabled={value<=min} onClick={() => onChange(Math.max(min, value - 1))} aria-label="Պակասեցնել"><Icon name="minus" size={15}/></button>
-      <span>{value}</span>
-      <button type="button" disabled={value>=max} onClick={() => onChange(Math.min(max,value+1))} aria-label="Ավելացնել"><Icon name="plus" size={15}/></button>
+    <div className="quantity quantity-entry" role="group" aria-label={label}>
+      <button type="button" disabled={unavailable||value-step<min} onClick={()=>commit(value-step)} aria-label={`${label} — պակասեցնել`}><Icon name="minus" size={15}/></button>
+      <input type="number" inputMode="numeric" min={min} max={Number.isFinite(max)?max:undefined} step={step} value={shown}
+        aria-label={label} aria-invalid={!valid(shown)&&!unavailable} disabled={unavailable}
+        onChange={event=>{const raw=event.target.value;setDraft(raw);const ok=valid(raw);onValidityChange?.(ok);if(ok)onChange(Number(raw));}}
+        onBlur={()=>{if(valid(shown)||!onValidityChange){setDraft(null);onValidityChange?.(true);}}}
+        onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/>
+      <button type="button" disabled={unavailable||value+step>max} onClick={()=>commit(value+step)} aria-label={`${label} — ավելացնել`}><Icon name="plus" size={15}/></button>
     </div>
   );
 }

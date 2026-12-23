@@ -2,3 +2,33 @@
 .catalog-state{min-height:320px;padding:60px 22px;text-align:center;display:grid;align-content:center;justify-items:center;gap:16px}
 .catalog-state h1{font-size:clamp(20px,3vw,28px);margin:0}.catalog-state p{color:#526579;max-width:520px;margin:0}
 .product-visual-photo{display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff}.product-visual-photo img{width:100%;height:100%;object-fit:contain;display:block}
+
+/* Shared quantity + purchase control — wraps inside narrow cards. */
+.product-purchase{min-width:0;width:100%;display:grid;gap:6px}
+.market-product-card .product-purchase{order:6;margin-top:auto}
+.product-purchase .purchase-quantity-note{min-height:16px;font-size:12px;line-height:1.35;color:#40566d;overflow-wrap:anywhere}
+.product-purchase .purchase-quantity-note.is-invalid{color:#ad3025}
+.purchase-controls{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;min-width:0;width:100%}
+.product-purchase .quantity-entry{flex:1 1 108px;min-width:108px;max-width:none;height:44px!important;border:1px solid #d4e1ee!important;display:flex;align-items:center;overflow:hidden;background:#f7faff!important}
+.quantity.quantity-entry button{flex:0 0 30px;width:30px!important;min-width:0!important;height:100%;padding:0;display:grid;place-items:center;color:#24549a;background:transparent;border:0;box-shadow:none!important;cursor:pointer}
+.quantity.quantity-entry button:hover:not(:disabled){background:#e6effc!important}
+.quantity.quantity-entry button:disabled{opacity:.35;cursor:not-allowed}
+.quantity.quantity-entry input{min-width:0;width:44px;flex:1 1 40px;align-self:stretch;margin:0;padding:0 2px!important;border:0!important;border-radius:0;background:transparent!important;color:#1e3552;font:inherit;font-size:15px!important;font-weight:650;text-align:center;box-shadow:none!important;appearance:textfield;-moz-appearance:textfield}
+.quantity.quantity-entry input::-webkit-inner-spin-button,.quantity.quantity-entry input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.quantity.quantity-entry input:focus-visible{outline-offset:-3px!important}
+.quantity.quantity-entry input[aria-invalid=true]{background:#fff0ed!important;color:#ad3025}
+.purchase-controls .purchase-add{flex:1 1 155px;min-width:0;min-height:44px;padding:8px 12px;border:none;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:6px;background:#2855a0;color:#fff;font-family:inherit;font-size:clamp(12px,.9vw,14px);font-weight:650;line-height:1.15;text-align:center;cursor:pointer;box-shadow:0 4px 10px #2855a016}
+.purchase-controls .purchase-add svg{flex-shrink:0}
+.purchase-controls .purchase-add:hover:not(:disabled){background:#1c417f}
+.purchase-controls .purchase-add:disabled{background:#dce4ee;color:#526579;box-shadow:none;cursor:not-allowed}
+.purchase-price-unit{font-size:.7em;font-weight:500;color:#65768a;white-space:nowrap}
+.product-purchase--detail{flex:1;min-width:0}
+.purchase-detail-row{align-items:flex-end;flex-wrap:wrap}
+.purchase-detail-row .icon-btn{flex-shrink:0}
+.product-purchase--detail .purchase-controls .quantity-entry{flex:0 1 128px}
+.cart-page .quantity.quantity-entry{min-width:100px}
+@media(max-width:480px){
+  .product-purchase .purchase-quantity-note{font-size:11px}
+  .purchase-controls .purchase-add{font-size:12px;padding-inline:6px}
+  .product-purchase--detail .purchase-controls .quantity-entry{flex:1 1 108px}
+}

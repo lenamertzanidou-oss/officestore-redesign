@@ -3,6 +3,7 @@ import { Breadcrumbs, EmptyState, OrderProgress, Quantity } from '../components/
 import ProductVisual from '../components/ProductVisual';
 import { Icon } from '../components/Icons';
 import { formatPrice } from '../data/catalog';
+import { maxOrderQuantity, quantityRules, sellingUnit } from '../utils/catalogApi';
 import { useStore } from '../context/StoreContext';
 
 export default function CartPage() {
@@ -44,20 +45,21 @@ export default function CartPage() {
                   </Link>
 
                   <div className="cart-line-info">
-                    <span className="cart-line-meta">{line.product.unit}</span>
+                    <span className="cart-line-meta">{line.product.packSize>1?`1 բլոկ = ${line.product.packSize} հատ`:line.product.unit}</span>
                     <Link className="cart-line-name" to={`/product/${line.product.slug}`}>
                       {line.product.name}
                     </Link>
-                    {line.quantity > 1 && (
-                      <span className="cart-unit-price">{formatPrice(line.product.price)} / հատ</span>
+                    {(line.quantity > 1 || line.product.packSize>1) && (
+                      <span className="cart-unit-price">{formatPrice(line.product.price)} / {sellingUnit(line.product)}</span>
                     )}
                   </div>
 
                   <div className="cart-line-qty">
-                    <span className="cart-line-label">Քանակ</span>
+                    <span className="cart-line-label">Քանակ ({sellingUnit(line.product)})</span>
                     <Quantity
                       value={line.quantity}
-                      min={line.product.minQty || 1} max={line.product.stock}
+                      min={quantityRules(line.product).min} max={maxOrderQuantity(line.product)} step={quantityRules(line.product).step}
+                      label={`${line.product.name} — քանակ (${sellingUnit(line.product)})`}
                       onChange={(q)=>updateQty(line.id,q)}
                     />
                   </div>

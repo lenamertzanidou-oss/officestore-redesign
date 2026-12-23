@@ -4,7 +4,7 @@ This phase replaces the browser-demo identity on `/account` with server-created 
 
 ## Run locally
 
-Keep Docker Desktop running and the existing PostgreSQL volume. Stop the old backend with Ctrl+C, update `backend-foundation` with `git pull --ff-only`, then in `backend/` run `npm ci`, `npm run db:migrate`, `npm run db:status`, and `npm run dev`. Restart the root Vite dev server (`npm run dev`) because the configuration now proxies `/api/v1` to `http://127.0.0.1:3001`. On Windows use `npm.cmd`. Open http://127.0.0.1:5173/account; stick to the same hostname through the session. The API readiness check expects all three schema migrations. Do not reset or delete the database volume. The seed is optional, unrelated to accounts.
+Keep Docker Desktop running and the existing PostgreSQL volume. Stop the old backend with Ctrl+C, update `backend-foundation` with `git pull --ff-only`, then in `backend/` run `npm ci`, `npm run db:migrate`, `npm run db:status`, and `npm run dev`. Restart the root Vite dev server (`npm run dev`) because the configuration now proxies `/api/v1` to `http://127.0.0.1:3001`. On Windows use `npm.cmd`. Open http://127.0.0.1:5173/account; stick to the same hostname through the session. The API readiness check expects all four schema migrations. Do not reset or delete the database volume. The seed is optional, unrelated to accounts.
 
 ## Implemented API
 

@@ -21,7 +21,7 @@ test('prototype seed, public catalog, hierarchy, search/filters, stock and inact
     await app.listen(0,'127.0.0.1');const base=`http://127.0.0.1:${app.getHttpServer().address().port}/api/v1/catalog`;
     const get=async path=>{const r=await fetch(base+path);assert.equal(r.status,200,await r.clone().text());return r.json();};
     const cat=await get('');assert.equal(cat.mode,'demo');assert.equal(cat.products.filter(p=>p.isDemo).length,20);assert.ok(cat.categories.some(c=>c.slug==='stationery'));assert.ok(cat.subcategories.some(c=>c.slug==='paper'&&c.parent==='stationery'));
-    const publicWater=await get('/products/aparan-water-18-9');assert.equal(publicWater.id,1);assert.equal(publicWater.price,1800);assert.equal(publicWater.minQty,2);assert.equal(publicWater.stock,reserved.onHand-reserved.reserved);assert.equal(publicWater.reserved,undefined);assert.equal(publicWater.category,'water');
+    const publicWater=await get('/products/aparan-water-18-9');assert.equal(publicWater.id,1);assert.equal(publicWater.price,1800);assert.equal(publicWater.minQty,2);assert.equal(publicWater.quantityStep,1);assert.equal(publicWater.packSize,1);assert.equal(publicWater.stock,reserved.onHand-reserved.reserved);assert.equal(publicWater.reserved,undefined);assert.equal(publicWater.category,'water');
     const list=await get('/products?category=stationery&sort=price-asc&limit=2');assert.ok(list.total>=2);assert.equal(list.items.length,2);assert.ok(list.items[0].price<=list.items[1].price);assert.ok(list.items.every(p=>p.categoryPath.includes('stationery')));
     const search=await get('/products?q='+encodeURIComponent('Ապարան'));assert.ok(search.items.some(p=>p.slug==='aparan-water-18-9'));
     const stock=await get('/products?inStock=true&limit=100');assert.ok(stock.items.every(p=>p.stock>=p.minQty));
@@ -34,6 +34,20 @@ test('prototype seed, public catalog, hierarchy, search/filters, stock and inact
     assert.equal((await fetch(base+'/products',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,404);
     await assert.rejects(db.product.update({where:{id:water.id},data:{minQuantity:0}}));
     await assert.rejects(db.product.update({where:{id:water.id},data:{oldPriceMinor:water.priceMinor}}));
+    const block=await get('/products/aparan-water-05-block');
+    assert.equal(block.price,1920);assert.equal(block.stock,22);assert.equal(block.minQty,1);assert.equal(block.quantityStep,1);assert.equal(block.packSize,12);
+    assert.equal((await get('/products/aparan-water-033-block')).packSize,12);
+    assert.equal((await get('/products/aparan-water-6l-block')).packSize,2);
+    await assert.rejects(db.product.update({where:{id:water.id},data:{quantityStep:0}}));
+    await assert.rejects(db.product.update({where:{id:water.id},data:{quantityStep:3}}));
+    await assert.rejects(db.product.update({where:{id:water.id},data:{packSize:0}}));
+    await db.product.update({where:{id:water.id},data:{minQuantity:6,quantityStep:3}});
+    try {
+      const updated=await get('/products/aparan-water-18-9');
+      assert.equal(updated.minQty,6);assert.equal(updated.quantityStep,3);
+      await seedCatalog(url);
+      assert.equal((await get('/products/aparan-water-18-9')).quantityStep,3);
+    } finally { await db.product.update({where:{id:water.id},data:{minQuantity:2,quantityStep:1}}); }
     // A rerun must preserve database edits rather than reset product values.
     await db.product.update({where:{id:water.id},data:{priceMinor:181000}});
     try{await seedCatalog(url);assert.equal((await get('/products/aparan-water-18-9')).price,1810);}finally{await db.product.update({where:{id:water.id},data:{priceMinor:water.priceMinor}});}

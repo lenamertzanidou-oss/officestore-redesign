@@ -151,6 +151,8 @@ model Product {
   oldPriceMinor  Int?
   legacyId       Int?                @unique
   minQuantity    Int                 @default(1)
+  quantityStep   Int                 @default(1)
+  packSize       Int                 @default(1)
   unitLabel      String?
   badge          String?
   visualKey      String              @default("stationery")

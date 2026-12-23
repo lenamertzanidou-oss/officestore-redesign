@@ -24,7 +24,7 @@ If Docker is not available, install PostgreSQL 17 locally using the official Pos
 ## Verify the API
 
 - http://127.0.0.1:3001/api/v1/health — HTTP 200 `{"status":"ok","service":"officestore-api"}` checks process liveness only.
-- http://127.0.0.1:3001/api/v1/ready — HTTP 200 `{"status":"ready","database":"ok"}` once the API connects and all three schema migrations are applied. Otherwise HTTP 503 with `not_configured`, `migration_required` or `unavailable`.
+- http://127.0.0.1:3001/api/v1/ready — HTTP 200 `{"status":"ready","database":"ok"}` once the API connects and all four schema migrations are applied. Otherwise HTTP 503 with `not_configured`, `migration_required` or `unavailable`.
 
 The API reads `.env` from the backend working directory; environment variables supplied by the shell take precedence. Defaults: `API_HOST=127.0.0.1`, `API_PORT=3001`, `API_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`. The database is optional for health and required for readiness. Keep services local. Never commit `.env`, actual customer data, or merchant credentials.
 

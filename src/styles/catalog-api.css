@@ -43,13 +43,13 @@
 .market-product-card:hover .product-visual-photo > img{transform:none}
 
 
-/* Shared quantity + purchase control — wraps inside narrow cards. */
-.product-purchase{min-width:0;width:100%;display:grid;gap:6px}
+/* Shared purchase row: match the hero card’s side-by-side pill controls. */
+.product-purchase{min-width:0;width:100%;display:grid;gap:6px;container-type:inline-size}
 .market-product-card .product-purchase{order:6;margin-top:auto}
 .product-purchase .purchase-quantity-note{min-height:16px;font-size:12px;line-height:1.35;color:#40566d;overflow-wrap:anywhere}
 .product-purchase .purchase-quantity-note.is-invalid{color:#ad3025}
-.purchase-controls{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;min-width:0;width:100%}
-.product-purchase .quantity-entry{flex:1 1 108px;min-width:108px;max-width:none;height:44px!important;border:1px solid #d4e1ee!important;display:flex;align-items:center;overflow:hidden;background:#f7faff!important}
+.purchase-controls{display:grid;grid-template-columns:minmax(64px,42fr) minmax(0,58fr);align-items:stretch;gap:8px;min-width:0;width:100%}
+.product-purchase .quantity-entry{width:100%;min-width:0;max-width:none;height:100%!important;min-height:44px;border:1px solid #d4e1ee!important;border-radius:999px!important;display:flex;align-items:center;overflow:hidden;background:#f7faff!important}
 .quantity.quantity-entry button{flex:0 0 30px;width:30px!important;min-width:0!important;height:100%;padding:0;display:grid;place-items:center;color:#24549a;background:transparent;border:0;box-shadow:none!important;cursor:pointer}
 .quantity.quantity-entry button:hover:not(:disabled){background:#e6effc!important}
 .quantity.quantity-entry button:disabled{opacity:.35;cursor:not-allowed}
@@ -57,7 +57,8 @@
 .quantity.quantity-entry input::-webkit-inner-spin-button,.quantity.quantity-entry input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .quantity.quantity-entry input:focus-visible{outline-offset:-3px!important}
 .quantity.quantity-entry input[aria-invalid=true]{background:#fff0ed!important;color:#ad3025}
-.purchase-controls .purchase-add{flex:1 1 155px;min-width:0;min-height:44px;padding:8px 12px;border:none;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:6px;background:#2855a0;color:#fff;font-family:inherit;font-size:clamp(12px,.9vw,14px);font-weight:650;line-height:1.15;text-align:center;cursor:pointer;box-shadow:0 4px 10px #2855a016}
+.purchase-controls .purchase-add{width:100%;min-width:0;min-height:44px;padding:7px 10px;border:none;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:6px;background:#2855a0;color:#fff;font-family:inherit;font-size:clamp(11px,3.5cqw,14px);font-weight:650;line-height:1.15;text-align:center;cursor:pointer;box-shadow:0 4px 10px #2855a016}
+.purchase-controls .purchase-add span{min-width:0;overflow-wrap:anywhere}
 .purchase-controls .purchase-add svg{flex-shrink:0}
 .purchase-controls .purchase-add:hover:not(:disabled){background:#1c417f}
 .purchase-controls .purchase-add:disabled{background:#dce4ee;color:#526579;box-shadow:none;cursor:not-allowed}
@@ -65,12 +66,24 @@
 .product-purchase--detail{flex:1;min-width:0}
 .purchase-detail-row{align-items:flex-end;flex-wrap:wrap}
 .purchase-detail-row .icon-btn{flex-shrink:0}
-.product-purchase--detail .purchase-controls .quantity-entry{flex:0 1 128px}
 .cart-page .quantity.quantity-entry{min-width:100px}
+@container(max-width:300px){
+  .purchase-controls{gap:6px}
+  .product-purchase .quantity-entry button{flex:0 0 24px;width:24px!important}
+  .product-purchase .quantity-entry input{font-size:13px!important;padding-inline:0!important}
+  .purchase-controls .purchase-add{padding-inline:5px;gap:4px}
+  .purchase-controls .purchase-add svg{width:14px;height:14px}
+}
+@container(max-width:215px){
+  .purchase-controls{gap:5px}
+  .product-purchase .quantity-entry button{flex:0 0 20px;width:20px!important}
+  .product-purchase .quantity-entry button svg{width:13px;height:13px}
+  .product-purchase .quantity-entry input{font-size:12px!important}
+  .purchase-controls .purchase-add{flex-direction:column;padding:5px 4px;gap:2px;font-size:11px;line-height:1.08}
+  .purchase-controls .purchase-add svg{width:12px;height:12px}
+}
 @media(max-width:480px){
   .product-purchase .purchase-quantity-note{font-size:11px}
-  .purchase-controls .purchase-add{font-size:12px;padding-inline:6px}
-  .product-purchase--detail .purchase-controls .quantity-entry{flex:1 1 108px}
 }
 
 /* Discount prices use a clear warm red accent; normal prices and the blue

@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductPrice from '../components/ProductPrice';
 import { useCatalog } from '../context/CatalogContext';
-import { isPurchasable } from '../utils/catalogApi';
+import { hasProductDiscount, isPurchasable } from '../utils/catalogApi';
 import ProductCard from '../components/ProductCard';
 import ProductVisual from '../components/ProductVisual';
-import LimitedDealCard from '../components/LimitedDealCard';
+import LimitedDealsSection from '../components/LimitedDealsSection';
 import { Icon } from '../components/Icons';
 import { SectionHeading } from '../components/Common';
 import { siteAssets } from '../data/siteAssets';
@@ -61,9 +61,9 @@ export default function HomePage() {
 
   const categoryItems = categoryOrder.map((slug) => categories.find((c) => c.slug === slug)).filter(Boolean);
   const featured = ordered.filter(p=>featuredCategory==='all'||p.categoryPath.includes(featuredCategory)).slice(0,8);
-  const discounted = ordered.filter(p=>p.oldPrice>p.price).slice(0,4);
+  const allDeals = ordered.filter(hasProductDiscount);
+  const discounted = allDeals.slice(0,4);
   const weekly = ordered.filter(p=>weeklyCategory==='all'||p.categoryPath.includes(weeklyCategory)).slice(0,4);
-  const limited = discounted.slice(0,2);
 
   return (
     <div className="fig-home">
@@ -209,21 +209,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {limited.length>0 && <section className="fig-section fig-limited-section">
-        <div className="container">
-          <div className="limited-deals-heading">
-            <h2>Ընտրված զեղչեր</h2>
-            <div className="limited-deals-controls">
-              
-              
-              <Link className="limited-nav limited-nav-next" to="/shop" aria-label="Բոլոր առաջարկները"><Icon name="arrow" size={17}/></Link>
-            </div>
-          </div>
-          <div className="limited-deals-grid">{limited.map((p) => <LimitedDealCard key={p.id} product={p}/>)}</div>
-        </div>
-      </section>
+      <LimitedDealsSection products={allDeals}/>
 
-      }
       <section className="fig-section fig-duo-section">
         <div className="container fig-duo-grid">
           <Link to="/category/household" className="fig-duo-card fig-duo-teal">

@@ -61,3 +61,19 @@ test('discount presentation depends on a valid previous price, not on the badge'
   assert.equal(hasProductDiscount({...base,price:0,oldPrice:125}),true);
   for(const oldPrice of [null,100,99,'125',Infinity])assert.equal(hasProductDiscount({...base,oldPrice,badge:'-10%'}),false);
 });
+
+test('limited offers use a real deadline without changing catalog prices',async()=>{
+  const {activeLimitedDeals,dealCountdown,toYerevanInput,fromYerevanInput}=await import('../src/utils/limitedDeals.js');
+  const now=Date.parse('2026-12-24T08:00:00.000Z');
+  const future={...base,oldPrice:125,limitedDealEndsAt:'2026-12-25T09:02:03.000Z'};
+  const expired={...future,id:2,limitedDealEndsAt:new Date(now).toISOString()};
+  assert.deepEqual(activeLimitedDeals([future,expired,{...base,id:3,oldPrice:125},base],now).map(p=>p.id),[1,3]);
+  assert.deepEqual(dealCountdown(future.limitedDealEndsAt,now),['01','01','02','03']);
+  assert.deepEqual(dealCountdown(expired.limitedDealEndsAt,now),['00','00','00','00']);
+  assert.equal(dealCountdown(null,now),null);
+  assert.equal(expired.price,100);
+  assert.equal(toYerevanInput(future.limitedDealEndsAt),'2026-12-25T13:02');
+  assert.equal(fromYerevanInput('2026-12-25T13:02'),'2026-12-25T09:02:00.000Z');
+  assert.equal(fromYerevanInput(''),null);
+  assert.throws(()=>fromYerevanInput('2026-02-30T12:00'));
+});

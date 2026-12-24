@@ -23,16 +23,25 @@ function imageUrl(v:unknown){
   try{const u=new URL(s);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href;}catch{}
   return badInput();
 }
+function dealDeadline(value:unknown):Date|null|undefined{
+  if(value===undefined||value===null)return value;
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value))return badInput();
+  const result=new Date(value);
+  if(!Number.isFinite(result.getTime())||result.toISOString()!==value||result.getUTCFullYear()<2000||result.getUTCFullYear()>9999)return badInput();
+  return result;
+}
 function productInput(body:unknown,create:boolean){
-  const b=record(body,['sku','slug','name','categoryId','description','priceMinor','oldPriceMinor','onHand','minQuantity','quantityStep','packSize','unitLabel','visualKey','images','specifications','badge','isActive','isFeatured','expectedUpdatedAt','expectedOnHand']);
+  const b=record(body,['sku','slug','name','categoryId','description','priceMinor','oldPriceMinor','limitedDealEndsAt','onHand','minQuantity','quantityStep','packSize','unitLabel','visualKey','images','specifications','badge','isActive','isFeatured','expectedUpdatedAt','expectedOnHand']);
   const priceMinor=integer(b.priceMinor),oldPriceMinor=b.oldPriceMinor===null?null:integer(b.oldPriceMinor);
+  const limitedDealEndsAt=dealDeadline(b.limitedDealEndsAt);
+  if(limitedDealEndsAt&&oldPriceMinor===null)badInput();
   const minQuantity=integer(b.minQuantity,1),quantityStep=integer(b.quantityStep,1),packSize=integer(b.packSize,1);
   if((oldPriceMinor!==null&&oldPriceMinor<=priceMinor)||minQuantity%quantityStep!==0)badInput();
   const visualKey=text(b.visualKey,30);if(!visuals.includes(visualKey))badInput();
   if(!Array.isArray(b.images)||b.images.length>8||!Array.isArray(b.specifications)||b.specifications.length>20)badInput();
   const images=b.images.map((i,position)=>{const row=record(i,['url','alt']);return {url:imageUrl(row.url),alt:text(row.alt,200,false)||null,position};});
   const sku=text(b.sku,100);if(!/^[A-Za-z0-9_.-]+$/.test(sku))badInput();
-  const data={sku,slug:slug(b.slug),name:text(b.name,200),categoryId:text(b.categoryId,100),description:text(b.description,4000,false,true)||null,priceMinor,oldPriceMinor,minQuantity,quantityStep,packSize,unitLabel:text(b.unitLabel,100,false)||null,visualKey,badge:text(b.badge,50,false)||null,specifications:b.specifications.map(s=>text(s,200)),isActive:boolean(b.isActive),isFeatured:boolean(b.isFeatured)};
+  const data={sku,slug:slug(b.slug),name:text(b.name,200),categoryId:text(b.categoryId,100),description:text(b.description,4000,false,true)||null,priceMinor,oldPriceMinor,...(limitedDealEndsAt===undefined?{}:{limitedDealEndsAt}),minQuantity,quantityStep,packSize,unitLabel:text(b.unitLabel,100,false)||null,visualKey,badge:text(b.badge,50,false)||null,specifications:b.specifications.map(s=>text(s,200)),isActive:boolean(b.isActive),isFeatured:boolean(b.isFeatured)};
   return {data,images,onHand:integer(b.onHand),expectedUpdatedAt:create?null:text(b.expectedUpdatedAt,40),expectedOnHand:create?null:integer(b.expectedOnHand)};
 }
 const productInclude={category:{select:{id:true,name:true,slug:true}},inventory:{select:{onHand:true,reserved:true}},images:{orderBy:{position:'asc' as const},select:{url:true,alt:true}}} as const;

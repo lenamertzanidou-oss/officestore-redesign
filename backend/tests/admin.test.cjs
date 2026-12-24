@@ -51,10 +51,14 @@ test('admin isolation, catalog edits, stock reservations, audited order lifecycl
     assert.equal((await call('/admin/products',{method:'POST',body:{...item,minQuantity:3}})).status,400);
     assert.equal((await call('/admin/products',{method:'POST',body:{...item,images:[{url:'javascript:alert(1)'}]}})).status,400);
     assert.equal((await call('/admin/products',{method:'POST',body:item,protect:false})).status,403);
-    product=await json(await call('/admin/products',{method:'POST',body:item}),201);
+    const deadline=new Date(Date.now()+86400000).toISOString();
+    assert.equal((await call('/admin/products',{method:'POST',body:{...item,limitedDealEndsAt:deadline}})).status,400);
+    assert.equal((await call('/admin/products',{method:'POST',body:{...item,oldPriceMinor:15000,limitedDealEndsAt:'invalid'}})).status,400);
+    product=await json(await call('/admin/products',{method:'POST',body:{...item,oldPriceMinor:15000,limitedDealEndsAt:deadline}}),201);
+    assert.equal(product.limitedDealEndsAt,deadline);
     assert.equal(product.isDemo,true);assert.equal(product.inventory.onHand,8);
     const listing=await json(await call('/admin/products?q='+encodeURIComponent(item.sku)));assert.equal(listing.total,1);assert.equal(listing.items[0].id,product.id);
-    const publicProduct=await json(await call('/catalog/products/'+item.slug,{cookies:''}));assert.equal(publicProduct.packSize,12);assert.equal(publicProduct.stock,8);assert.equal(publicProduct.images[0].url,media.url);
+    const publicProduct=await json(await call('/catalog/products/'+item.slug,{cookies:''}));assert.equal(publicProduct.limitedDealEndsAt,deadline);assert.equal(publicProduct.packSize,12);assert.equal(publicProduct.stock,8);assert.equal(publicProduct.images[0].url,media.url);
     const exported=await json(await call('/admin/products/export'));assert.ok(exported.items.some(p=>p.id===product.id&&p.category.slug===c.slug));
     const {categoryId,...csvItem}=item;
     const row={mode:'update',categorySlug:c.slug,product:{...csvItem,name:'Imported block',expectedUpdatedAt:product.updatedAt,expectedOnHand:8}};
@@ -64,14 +68,14 @@ test('admin isolation, catalog edits, stock reservations, audited order lifecycl
     const invalid=await json(await importBatch([row,row],false),400);assert.equal(invalid.row,3);
     assert.equal((await db.product.findUnique({where:{id:product.id}})).name,item.name);
     await json(await importBatch([row],false));
-    product=(await json(await call('/admin/products?q='+encodeURIComponent(item.sku)))).items[0];assert.equal(product.name,'Imported block');
+    product=(await json(await call('/admin/products?q='+encodeURIComponent(item.sku)))).items[0];assert.equal(product.name,'Imported block');assert.equal(product.limitedDealEndsAt,deadline);
     assert.equal((await importBatch([row],false)).status,400);
     let deliveryDate;for(let i=0;i<40;i++){const d=new Date(Date.now()+i*86400000).toISOString().slice(0,10);if(deliveryDateAllowed(d)){deliveryDate=d;break;}}
     const createOrder=async()=>{const o=await json(await call('/orders',{method:'POST',cookies:'',body:{customerId:null,idempotencyKey:randomUUID(),firstName:'Demo',lastName:'Buyer',phone:'099000000',address:'Test',city:'Երևան',deliveryDate,paymentMethod:'cash',expectedTotalMinor:85000,lines:[{id:product.id,quantity:2,expectedUnitPriceMinor:12500,expectedPackSize:12}]}}));orderIds.push(o.id);return o;};
     const first=await createOrder(),second=await createOrder();
     const save=(body)=>call('/admin/products/'+product.id,{method:'PATCH',body:{...item,expectedUpdatedAt:product.updatedAt,expectedOnHand:8,...body}});
     assert.equal((await save({onHand:3})).status,409);
-    const changed=await json(await save({priceMinor:13000,onHand:10}));assert.equal(changed.inventory.reserved,4);assert.equal(changed.priceMinor,13000);
+    const changed=await json(await save({priceMinor:13000,onHand:10,limitedDealEndsAt:null}));assert.equal(changed.limitedDealEndsAt,null);assert.equal(changed.inventory.reserved,4);assert.equal(changed.priceMinor,13000);
     assert.equal((await save({onHand:10})).status,409);
     async function getOrder(id){const data=await json(await call('/admin/orders'));return data.items.find(o=>o.id===id);}
     async function action(o,a){return json(await call('/admin/orders/'+o.id+'/action',{method:'POST',body:{action:a,expectedUpdatedAt:o.updatedAt}}));}

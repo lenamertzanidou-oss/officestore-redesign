@@ -151,6 +151,7 @@ model Product {
   description    String?
   priceMinor     Int
   oldPriceMinor  Int?
+  limitedDealEndsAt DateTime?       @db.Timestamptz(3)
   legacyId       Int?                @unique
   minQuantity    Int                 @default(1)
   quantityStep   Int                 @default(1)

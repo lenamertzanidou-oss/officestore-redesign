@@ -28,7 +28,7 @@ export class CatalogService {
     const db=this.database.client;if(!db)throw new ServiceUnavailableException({code:'DATABASE_UNAVAILABLE'});
     const [categories,rows]=await db.$transaction([
       db.category.findMany({where:{isActive:true},orderBy:[{sortOrder:'asc'},{slug:'asc'}],take:MAX_ROWS+1,select:{id:true,slug:true,name:true,parentId:true,shortName:true,icon:true,tone:true}}),
-      db.product.findMany({where:{isActive:true},orderBy:[{sortOrder:'asc'},{slug:'asc'}],take:MAX_ROWS+1,select:{id:true,legacyId:true,sku:true,slug:true,name:true,description:true,priceMinor:true,oldPriceMinor:true,categoryId:true,minQuantity:true,quantityStep:true,packSize:true,unitLabel:true,badge:true,visualKey:true,specifications:true,isFeatured:true,isDemo:true,createdAt:true,inventory:{select:{onHand:true,reserved:true}},images:{orderBy:{position:'asc'},select:{url:true,alt:true}}}})
+      db.product.findMany({where:{isActive:true},orderBy:[{sortOrder:'asc'},{slug:'asc'}],take:MAX_ROWS+1,select:{id:true,legacyId:true,sku:true,slug:true,name:true,description:true,priceMinor:true,oldPriceMinor:true,limitedDealEndsAt:true,categoryId:true,minQuantity:true,quantityStep:true,packSize:true,unitLabel:true,badge:true,visualKey:true,specifications:true,isFeatured:true,isDemo:true,createdAt:true,inventory:{select:{onHand:true,reserved:true}},images:{orderBy:{position:'asc'},select:{url:true,alt:true}}}})
     ],{isolationLevel:'RepeatableRead'});
     if(categories.length>MAX_ROWS||rows.length>MAX_ROWS)throw new ServiceUnavailableException({code:'CATALOG_TOO_LARGE'});
     const map=new Map(categories.map(c=>[c.id,c]));
@@ -40,7 +40,7 @@ export class CatalogService {
       chain.forEach(c=>counts.set(c.id,(counts.get(c.id)||0)+1));
       const images=p.images.flatMap(i=>{const url=imageUrl(i.url);return url?[{url,alt:i.alt||p.name}]:[];});
       const stock=Math.max(0,(p.inventory?.onHand||0)-(p.inventory?.reserved||0));
-      return [{id:p.legacyId??p.id,sku:p.sku,slug:p.slug,name:p.name,description:p.description||'',category:chain[0].slug,subcategory:chain[chain.length-1].slug,categoryPath:chain.map(c=>c.slug),price:p.priceMinor/100,oldPrice:p.oldPriceMinor===null?null:p.oldPriceMinor/100,stock,minQty:p.minQuantity,quantityStep:p.quantityStep,packSize:p.packSize,unit:p.unitLabel||'',badge:p.badge,visual:VISUALS.has(p.visualKey)?p.visualKey:'stationery',specs:p.specifications,images,featured:p.isFeatured,isDemo:p.isDemo,createdAt:p.createdAt.toISOString()}];
+      return [{id:p.legacyId??p.id,sku:p.sku,slug:p.slug,name:p.name,description:p.description||'',category:chain[0].slug,subcategory:chain[chain.length-1].slug,categoryPath:chain.map(c=>c.slug),price:p.priceMinor/100,oldPrice:p.oldPriceMinor===null?null:p.oldPriceMinor/100,limitedDealEndsAt:p.limitedDealEndsAt?.toISOString()??null,stock,minQty:p.minQuantity,quantityStep:p.quantityStep,packSize:p.packSize,unit:p.unitLabel||'',badge:p.badge,visual:VISUALS.has(p.visualKey)?p.visualKey:'stationery',specs:p.specifications,images,featured:p.isFeatured,isDemo:p.isDemo,createdAt:p.createdAt.toISOString()}];
     });
     const publicCategories=activeCategories.map(c=>({slug:c.slug,name:c.name,short:c.shortName||c.name,icon:c.icon||'▦',tone:c.tone&&TONES.has(c.tone)?c.tone:'blue',count:counts.get(c.id)||0,parent:c.parentId?map.get(c.parentId)!.slug:null}));
     return {mode:products.some(p=>p.isDemo)?'demo':products.length?'database':'empty',categories:publicCategories.filter(c=>c.parent===null),subcategories:publicCategories.filter(c=>c.parent!==null),products};

@@ -1,5 +1,8 @@
 // UI-only translations. Product and customer data are not translated.
 export const adminTranslations={
+'Limited offer ends (Yerevan time)':'Առաջարկի ավարտ (Երևանի ժամով)',
+'A deadline requires a previous price. When it ends, the product leaves Limited-time deals. Its price stays unchanged. Leave blank for an untimed offer.':'Ժամկետ սահմանելու համար անհրաժեշտ է հին գին։ Ավարտին ապրանքը կհեռանա «Սահմանափակ առաջարկներ» բաժնից, իսկ գինը չի փոխվի։ Առանց ժամկետի առաջարկի համար դաշտը թողեք դատարկ։',
+'Invalid offer deadline.':'Առաջարկի ժամկետը սխալ է։',
 'Optimizing and uploading…':'Օպտիմալացվում և վերբեռնվում է…',
 'JPEG, PNG or WebP up to 5 MB each. New uploads are automatically optimized to WebP, up to 1200 px, without cropping. Save the product to publish the images.':'JPEG, PNG կամ WebP՝ մինչև 5 ՄԲ։ Նոր նկարներն ավտոմատ փոխակերպվում են WebP-ի՝ մինչև 1200 px, առանց կտրման։ Հրապարակելու համար պահպանեք ապրանքը։',
 '{width} × {height} px · {size} KB · WebP':'{width} × {height} px · {size} ԿԲ · WebP',

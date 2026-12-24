@@ -3,6 +3,7 @@ function validProduct(p) {
     typeof p.slug==='string' && typeof p.name==='string' && typeof p.sku==='string' &&
     Number.isFinite(p.price) && p.price>=0 &&
     (p.oldPrice===null || Number.isFinite(p.oldPrice) && p.oldPrice>p.price) &&
+    (p.limitedDealEndsAt==null || typeof p.limitedDealEndsAt==='string' && Number.isFinite(Date.parse(p.limitedDealEndsAt))) &&
     Number.isInteger(p.stock) && p.stock>=0 &&
     Number.isInteger(p.minQty) && p.minQty>=1 &&
     Number.isInteger(p.quantityStep) && p.quantityStep>=1 && p.minQty%p.quantityStep===0 &&
